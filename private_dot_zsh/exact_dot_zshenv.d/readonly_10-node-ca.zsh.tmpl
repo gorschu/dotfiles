@@ -1,0 +1,4 @@
+{{- if .is_work_machine -}}
+# Node tools (npm included) trust the company CAs from the system store.
+export NODE_OPTIONS=--use-system-ca
+{{- end }}
