@@ -65,6 +65,7 @@ data
 !.config/lazydocker
 !.config/markdownlint
 !.config/nvim
+!.config/pip
 !.config/tig
 !.config/tmux
 !.config/starship
