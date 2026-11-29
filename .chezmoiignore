@@ -49,10 +49,23 @@ data/general/config/vscode
 .config/systemd/user/mail-sync.service
 .config/systemd/user/mail-sync.timer
 {{ end }}
+{{ if and .is_work_machine (eq .chezmoi.os "darwin") }}
+data/**
+!data
+!data/general
+!data/general/ai
+!data/general/ai/{claude,codex,gemini}
+!data/general/ai/{claude,codex,gemini}/work.md
+{{ else }}
+.chezmoiscripts/55-work-ai-links_darwin.sh
+data/general/ai/*/work.md
+{{ if .is_work_machine }}
+data
+{{ end }}
+{{ end }}
 {{ if .is_work_machine }}
 .chezmoiscripts/bootstrap_before_linux.sh
 bin
-data
 .zsh/zshrc.d/50-ai-tools.zsh
 .config/*
 !.config/atuin

@@ -1,0 +1,29 @@
+#!/bin/sh
+set -eu
+
+cd "$CHEZMOI_DEST_DIR"
+
+link_rules() {
+    target="$PWD/data/general/ai/$1/work.md"
+    link=".$1/$2"
+    if [ ! -f "$target" ]; then
+        echo "Missing $target. Apply the work instructions first." >&2
+        return 1
+    fi
+    if [ -L "$link" ]; then
+        [ "$(readlink "$link")" = "$target" ] && return 0
+    elif [ ! -e "$link" ]; then
+        mkdir -p ".$1"
+        ln -s "$target" "$link"
+        return
+    elif [ -f "$link" ] && cmp -s "$link" "$target"; then
+        ln -shf "$target" "$link"
+        return
+    fi
+    echo "Preserved $PWD/$link. Reconcile it with $target before linking." >&2
+    return 1
+}
+
+link_rules claude CLAUDE.md
+link_rules codex AGENTS.md
+link_rules gemini GEMINI.md
