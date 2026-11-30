@@ -1,2 +1,3 @@
-encrypted_*.asc diff=gpg filter=gpg
-*.include.asc diff=gpg filter=gpg
+*.asc diff=gpg
+encrypted_*.asc filter=gpg
+*.include.asc filter=gpg
