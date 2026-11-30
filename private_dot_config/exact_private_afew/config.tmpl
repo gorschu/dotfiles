@@ -1,21 +1,25 @@
 {{- $filing := joinPath .chezmoi.sourceDir "secrets" "mail-filing.json.asc" | include | decrypt | fromJson -}}
 {{- $accounts := $filing.accounts | sortAlpha -}}
+{{- $moveSources := list "INBOX" $filing.parent -}}
 # Sender queries and subject patterns come from the encrypted filing rules.
 # The hook supplies --new and clears that tag only after filing succeeds.
 {{ range $index, $rule := $filing.rules }}
 [HeaderMatchingFilter.{{ $index }}]
-query = from:"/{{ $rule.sender }}/" AND folder:"/^({{ join "|" $accounts }})/({{ join "|" $rule.sources }})$/"
+query = from:"/{{ $rule.sender }}/" AND folder:"/^({{ join "|" (get $rule "accounts" | default $accounts) }})/({{ join "|" $rule.sources }})$/"
 header = Subject
 pattern = {{ $rule.subject }}
-tags = +invoice;+{{ $rule.tag }}
+tags = +{{ get $rule "category" | default "invoice" }};+{{ $rule.tag }}
 tags_blacklist = spam;trash;deleted
 {{ end }}
 [MailMover]
-folders ={{ range $accounts }} {{ . }}/INBOX {{ . }}/{{ $filing.parent }}{{ end }}
+folders ={{ range $account := $accounts }}{{ range $moveSources }} {{ $account }}/{{ . }}{{ end }}{{ end }}
 # Strip source-folder mbsync UIDs while preserving Maildir flags.
 rename = True
 {{ range $account := $accounts -}}
-{{ range $source := list "INBOX" $filing.parent -}}
-{{ $account }}/{{ $source }} ={{ range $filing.rules }} 'tag:new AND tag:{{ .tag }}':{{ $account }}/{{ $filing.parent }}/{{ .folder }}{{ end }}
+{{ range $source := $moveSources -}}
+{{ $account }}/{{ $source }} =
+{{- range $filing.rules -}}
+{{- if and (has $account (get . "accounts" | default $accounts)) (has $source (get . "move_sources" | default $moveSources)) }} 'tag:new AND tag:{{ .tag }}':{{ printf "%s/%s/%s" $account (get . "parent" | default $filing.parent) .folder | quote }}{{ end -}}
+{{- end }}
 {{ end -}}
 {{ end -}}

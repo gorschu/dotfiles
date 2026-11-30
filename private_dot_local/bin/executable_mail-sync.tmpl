@@ -39,7 +39,9 @@ log "Starting mail sync"
 filing_folders=(
 {{ range $account := $filing.accounts -}}
 {{ range $filing.rules -}}
-  {{ printf "%s/%s/%s" $account $filing.parent .folder | quote }}
+{{ if has $account (get . "accounts" | default $filing.accounts) -}}
+  {{ printf "%s/%s/%s" $account (get . "parent" | default $filing.parent) .folder | quote }}
+{{ end -}}
 {{ end -}}
 {{ end -}}
 )
