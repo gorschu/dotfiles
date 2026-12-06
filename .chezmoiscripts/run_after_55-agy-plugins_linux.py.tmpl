@@ -1,6 +1,6 @@
 {{- if eq .chezmoi.os "linux" -}}
 #!/usr/bin/env python3
-"""Install and enable declared Antigravity CLI plugins on apply."""
+"""Install or refresh declared Antigravity CLI plugins on apply."""
 
 import json
 import os
@@ -18,15 +18,17 @@ if not shutil.which("agy"):
 
 inventory = json.loads(subprocess.check_output(["agy", "plugin", "list", "--json"]))
 enabled = {plugin["name"]: plugin["enabled"] for plugin in inventory}
+
+# agy copies the clone including .git, and cannot copy Git's fsmonitor socket.
+env = os.environ.copy()
+index = int(env.get("GIT_CONFIG_COUNT", "0"))
+env[f"GIT_CONFIG_KEY_{index}"] = "core.fsmonitor"
+env[f"GIT_CONFIG_VALUE_{index}"] = "false"
+env["GIT_CONFIG_COUNT"] = str(index + 1)
+
 for name, url in plugins.items():
-    if name not in enabled:
-        # agy copies the clone including .git, and cannot copy Git's fsmonitor socket.
-        env = os.environ.copy()
-        index = int(env.get("GIT_CONFIG_COUNT", "0"))
-        env[f"GIT_CONFIG_KEY_{index}"] = "core.fsmonitor"
-        env[f"GIT_CONFIG_VALUE_{index}"] = "false"
-        env["GIT_CONFIG_COUNT"] = str(index + 1)
-        subprocess.run(["agy", "plugin", "install", url], env=env, check=True)
-    elif not enabled[name]:
+    # agy install replaces an existing installation and preserves its enabled state.
+    subprocess.run(["agy", "plugin", "install", url], env=env, check=True)
+    if not enabled.get(name, True):
         subprocess.run(["agy", "plugin", "enable", name], check=True)
 {{ end -}}
