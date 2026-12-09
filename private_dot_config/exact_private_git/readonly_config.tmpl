@@ -62,10 +62,12 @@
 [credential]
 {{ if .is_work_machine }}
 	helper = osxkeychain
+{{- range list "github.intern" "github.com" "gist.github.com" }}
 
-[credential "https://github.intern"]
+[credential "https://{{ . }}"]
 	helper =
 	helper = {{ printf "!%s auth git-credential" (lookPath "gh" | default "gh" | shellQuote) | quote }}
+{{- end }}
 {{ else }}
 	helper = cache --timeout=7200
 {{ end }}
