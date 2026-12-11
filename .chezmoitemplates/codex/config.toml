@@ -11,6 +11,7 @@ prevent_idle_sleep = true
 memories = true
 
 [tui]
+vim_mode_default = true
 fullscreen_transcript = true
 collapse_turn_details = true
 animations = true
