@@ -1,5 +1,3 @@
 {{ if .is_work_machine -}}
-# Python packages come from the company's Nexus only.
-[global]
-index-url = https://nexus.intern/repository/pypi-proxy/simple/
-{{ end -}}
+{{ include ".chezmoitemplates/work/pip.conf.asc" | decrypt }}
+{{- end -}}

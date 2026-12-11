@@ -1,4 +1,4 @@
 prefix={{ .chezmoi.homeDir }}/.local
-{{ if eq .chezmoi.os "darwin" -}}
-@finanzinformatik:registry=https://nexus.intern/repository/npm-group-mkp/
-{{ end }}
+{{ if and .is_work_machine (eq .chezmoi.os "darwin") -}}
+{{ include ".chezmoitemplates/work/npmrc.asc" | decrypt -}}
+{{ end -}}
