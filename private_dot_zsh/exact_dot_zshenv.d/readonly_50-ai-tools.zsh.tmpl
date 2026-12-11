@@ -1,0 +1,15 @@
+{{- if and .is_work_machine (eq .chezmoi.os "darwin") -}}
+export CLAUDE_CONFIG_DIR="${CLAUDE_CONFIG_DIR-$HOME/data/general/ai/claude}"
+export CODEX_HOME="${CODEX_HOME-$HOME/data/general/ai/codex}"
+{{ else -}}
+# Linux user services get the same defaults from environment.d/30-ai-tools.conf.
+if [[ -d "$HOME/data/general/ai/claude" ]]; then
+    export CLAUDE_CONFIG_DIR="${CLAUDE_CONFIG_DIR-$HOME/.config/claude}"
+fi
+if [[ -d "$HOME/data/general/ai/codex" ]]; then
+    export CODEX_HOME="${CODEX_HOME-$HOME/.config/codex}"
+fi
+if [[ -d "$HOME/data/general/ai/copilot" ]]; then
+    export COPILOT_HOME="${COPILOT_HOME-$HOME/.config/copilot}"
+fi
+{{ end -}}

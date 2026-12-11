@@ -55,18 +55,23 @@ data/**
 !data/general
 !data/general/ai
 !data/general/ai/{claude,codex,gemini}
-!data/general/ai/{claude,codex,gemini}/work.md
+!data/general/ai/claude/CLAUDE.md
+!data/general/ai/codex/AGENTS.md
+!data/general/ai/gemini/GEMINI.md
+!data/general/ai/claude/settings.json
+!data/general/ai/codex/config.toml
+!data/general/ai/gemini/antigravity-cli
+!data/general/ai/gemini/antigravity-cli/settings.json
 {{ else }}
-.chezmoiscripts/55-work-ai-links_darwin.sh
-data/general/ai/*/work.md
+.gemini
 {{ if .is_work_machine }}
 data
+.zsh/.zshenv.d/50-ai-tools.zsh
 {{ end }}
 {{ end }}
 {{ if .is_work_machine }}
 .chezmoiscripts/bootstrap_before_linux.sh
 bin
-.zsh/zshrc.d/50-ai-tools.zsh
 .config/*
 !.config/atuin
 !.config/bat
