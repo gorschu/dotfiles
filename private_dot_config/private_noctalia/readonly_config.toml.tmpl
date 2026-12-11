@@ -13,6 +13,7 @@ font_family = "Adwaita Sans"
 open_near_click_control_center = true
 
 [shell.screenshot]
+annotate = true
 directory = {{ includeTemplate "xdg/screenshots-directory" . | toRawJson }}
 filename_pattern = {{ .screenshots.filename_pattern | toRawJson }}
 append_mode_suffix = false
