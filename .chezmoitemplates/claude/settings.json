@@ -3,6 +3,7 @@
   "model": "opus",
   "effortLevel": "high",
   "theme": "dark",
+  "editorMode": "vim",
   "agentPushNotifEnabled": true,
   "timeFormat": "24-hour",
   "attribution": {
