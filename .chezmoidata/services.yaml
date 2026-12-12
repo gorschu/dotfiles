@@ -23,7 +23,6 @@ services:
     session_wants:
       niri.service:
         - kanshi.service
-        - vicinae.service
         # Run Fedora's PAM bridge through a Niri-only one-shot unit after the
         # compositor is ready and before KDED or XDG autostarts. The packaged
         # unit assumes Plasma's KWin/KCMinIt ordering, which is absent here and

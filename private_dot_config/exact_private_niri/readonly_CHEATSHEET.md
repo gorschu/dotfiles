@@ -6,10 +6,10 @@ Meta = Super = Windows/logo key. Direction keys: H left, J down, K up, L right.
 
 | Shortcut | Action |
 |---|---|
-| Meta+Space or Alt+F2 | Vicinae launcher |
+| Meta+Space or Alt+F2 | Noctalia launcher |
 | Meta+Enter | Kitty terminal |
 | Meta+E | Dolphin file manager |
-| Meta+V | Clipboard history |
+| Meta+V | Noctalia clipboard history |
 | Meta+W | Overview |
 | Meta+Q or Alt+F4 | Close focused window |
 | Alt+Tab or Meta+Tab | Next recent window on this monitor |
@@ -95,9 +95,8 @@ XDG Pictures directory.
 | Meta+Escape | Toggle application inhibition of Niri shortcuts |
 | Meta+Shift+Slash | Built-in shortcut overlay |
 
-To log out, use **Meta+Shift+E** or Vicinae's **Log Out** command. Both let Niri
-exit normally and clean up its session services before returning to the login
-screen. Vicinae uses Plasma's native logout method when running in KDE.
+To log out, press **Meta+Shift+E** and confirm. Niri cleans up its session
+services before returning to the login screen.
 
 Volume, microphone mute, brightness, and media keys use Noctalia and also work
 while locked. `Slash` above is the slash keysym in the configured binding.

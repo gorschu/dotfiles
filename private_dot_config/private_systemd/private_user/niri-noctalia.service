@@ -9,7 +9,8 @@ Wants=plasma-kded6.service plasma-knighttimed.service
 Type=notify
 NotifyAccess=all
 Slice=session.slice
-ExecStart=%h/.local/libexec/niri-noctalia-start
+# Give apps launched from Noctalia the same KDE integration as Niri keybindings.
+ExecStart=%h/.local/libexec/niri-kde-environment --application-menu %h/.local/libexec/niri-noctalia-start
 ExecStopPost=%h/.local/libexec/niri-idle-brightness restore
 Restart=on-failure
 RestartSec=2
