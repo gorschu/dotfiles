@@ -25,12 +25,6 @@ data/general/config/vscode
 {{- end }}
 
 {{- $host := index (.hosts | default dict) .chezmoi.hostname | default dict -}}
-{{ if or (ne .chezmoi.os "linux") .is_work_machine (not (get $host "has_pim")) }}
-.local/bin/joplin
-.local/bin/joplin-decrypt
-.config/joplin/keymap.json
-.config/joplin-desktop
-{{ end }}
 {{ if not (get $host "has_pim") }}
 .config/vdirsyncer
 .config/khal
