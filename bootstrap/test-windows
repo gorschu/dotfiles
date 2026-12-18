@@ -1,0 +1,216 @@
+#!/usr/bin/env bash
+# Use real Quadlet generation and a tiny disposable qcow2. Never contact systemd or Podman.
+set -euo pipefail
+
+repo=$(cd "$(dirname "$0")/.." && pwd)
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/windows-test.XXXXXXXX")
+trap 'rm -rf -- "$tmp"' EXIT
+export HOME="$tmp/home" XDG_RUNTIME_DIR="$tmp/run" XDG_CONFIG_HOME="$tmp/home/.config"
+export PATH="$tmp/bin:$PATH"
+config="$XDG_CONFIG_HOME/containers/systemd"
+runtime="$XDG_RUNTIME_DIR/containers/systemd"
+root="$HOME/data/windows"
+storage="$root/storage"
+launcher="$HOME/.local/bin/windows"
+unit="$config/windows.container"
+mkdir -p "$config" "$runtime" "$tmp/bin" "$HOME/.local/bin" "$HOME/data"
+install -m 755 "$repo/private_dot_local/bin/executable_windows" "$launcher"
+cp "$repo/private_dot_config/exact_private_containers/exact_private_systemd/windows.container" "$unit"
+export QUADLET_UNIT_DIRS="$runtime:$config"
+export FIXTURE="$tmp"
+
+cat >"$tmp/bin/stub" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+case ${0##*/} in
+  getenforce) echo "${SELINUX:-Enforcing}" ;;
+  findmnt)
+    [[ $* == *"$HOME/data"* && ! -e $FIXTURE/unmounted ]]
+    if [[ $* == *SOURCE* ]]; then
+      [[ $* == *" -t btrfs "* && $* == *" -M $HOME/data" ]]
+      echo /dev/mapper/mock
+    elif [[ -e $FIXTURE/other-mount ]]; then
+      echo "$HOME"
+    else
+      echo "$HOME/data"
+    fi ;;
+  lsblk) echo "${MAPPER_TYPE:-crypt}" ;;
+  stat)
+    if [[ $2 == %i:%a ]]; then
+      echo "${INODE:-256}:$(/usr/bin/stat -c %a "$3")"
+    else
+      exec /usr/bin/stat "$@"
+    fi ;;
+  df) printf 'Avail\n%s\n' "${FREE_BYTES:-150000000000}" ;;
+  podman)
+    case "$1 $2" in
+      'container exists') [[ -e $FIXTURE/collision ]] ;;
+      'image exists') [[ ! -e $FIXTURE/not-cached ]] ;;
+      'pull docker.io/dockurr/windows@sha256:'*) touch "$FIXTURE/pulled" ;;
+      *) echo "unexpected podman $*" >&2; exit 1 ;;
+    esac ;;
+  systemctl)
+    [[ $1 == --user ]]
+    case $2 in
+      is-active) [[ -e "$FIXTURE/active" ]] ;;
+      daemon-reload)
+        /usr/lib/systemd/system-generators/podman-system-generator --user --dryrun > "$FIXTURE/unit" 2>"$FIXTURE/errors" ||
+          { cat "$FIXTURE/errors" >&2; exit 1; }
+        ;;
+      show) sed -n "/^ExecStart=/s|%h|$HOME|gp" "$FIXTURE/unit" ;;
+      start)
+        cp "$FIXTURE/unit" "$FIXTURE/install"
+        pid=$(sed -n 's/^Environment=WINDOWS_SETUP_PID=//p' "$FIXTURE/unit")
+        [[ $pid =~ ^[0-9]+$ ]]
+        WINDOWS_SETUP_PID="$pid" "$HOME/.local/bin/windows" _check
+        touch "$FIXTURE/preflight-passed"
+        [[ ! -e "$FIXTURE/fail" ]]
+        ;;
+      *) echo "unexpected systemctl $*" >&2; exit 1 ;;
+    esac ;;
+esac
+STUB
+chmod +x "$tmp/bin/stub"
+for cmd in getenforce findmnt lsblk stat df podman systemctl; do
+  ln -s stub "$tmp/bin/$cmd"
+done
+
+reject() {
+  if "$launcher" "$@" >"$tmp/out" 2>&1; then
+    echo "Unexpected success: $*" >&2
+    exit 1
+  fi
+  grep -q '^windows:' "$tmp/out" || { cat "$tmp/out" >&2; exit 1; }
+}
+
+check_hardening() {
+  local setting service
+  for setting in AssertHost=artemis AssertPathIsMountPoint=%h/data AssertPathIsEncrypted=%h/data \
+                 AssertPathExists=%h/data/.ready AssertPathExists=/dev/kvm; do
+    grep -Fxq "$setting" "$1" || { echo "Missing $setting in $1" >&2; exit 1; }
+  done
+  service=$(sed -n '/^\[Service\]$/,$p' "$1")
+  grep -Fxq 'UMask=0077' <<<"$service"
+  grep -Fxq 'LimitCORE=0' <<<"$service"
+  # Rootless Podman needs its mapping helpers. Restrict processes inside the container.
+  if grep -q '^NoNewPrivileges=' <<<"$service"; then exit 1; fi
+  grep -Eq '^ExecStart=.* --security-opt[ =]no-new-privileges(=true)? ' <<<"$service"
+  grep -Eq '^ExecStart=.* --ulimit[ =]core=0:0 ' <<<"$service"
+}
+
+systemctl --user daemon-reload
+check_hardening "$tmp/unit"
+grep -q '^ExecStartPre=%h/.local/bin/windows _check' "$tmp/unit"
+grep -q '^ExecStart=.*--publish 127.0.0.1:3389:3389/tcp' "$tmp/unit"
+grep -q '^Restart=no$' "$tmp/unit"
+if grep -Eq ':8006:|MANUAL=Y|WantedBy=|--privileged|NET_ADMIN|/dev/net/tun' "$tmp/unit"; then exit 1; fi
+echo 'PASS normal Quadlet is on demand and RDP only'
+
+reject setup
+touch "$HOME/data/.ready"
+reject setup
+[[ ! -e $root ]]
+mkdir -m 700 "$root"
+rm "$HOME/data/.ready"
+reject setup
+touch "$HOME/data/.ready" "$tmp/unmounted"
+reject setup
+mv "$tmp/unmounted" "$tmp/other-mount"
+reject setup
+rm "$tmp/other-mount"
+touch "$tmp/active"
+reject setup
+rm "$tmp/active"
+touch "$tmp/collision"
+reject setup
+rm "$tmp/collision"
+SELINUX=Permissive reject setup
+MAPPER_TYPE=part reject setup
+INODE=800 reject setup
+chmod 755 "$root"
+reject setup
+chmod 700 "$root"
+FREE_BYTES=1000 reject setup
+[[ -z $(ls -A "$root") ]]
+ln -s "$tmp" "$root/exchange"
+reject setup
+[[ ! -e $storage ]]
+unlink "$root/exchange"
+mv "$root" "$tmp/real"
+ln -s "$tmp/real" "$root"
+reject setup
+unlink "$root"
+mv "$tmp/real" "$root"
+[[ -z $(ls -A "$root") ]]
+echo 'PASS invalid storage leaves no guest files'
+
+(
+  flock -n 8
+  reject setup
+) 8>"$XDG_RUNTIME_DIR/windows.lock"
+[[ -z $(ls -A "$root") ]]
+mkdir -p "$runtime/windows.container.d"
+touch "$runtime/windows.container.d/setup.conf"
+reject setup
+rm "$runtime/windows.container.d/setup.conf"
+echo 'PASS lock contention and stale override'
+
+touch "$tmp/fail"
+reject setup
+[[ -f $tmp/preflight-passed && ! -e $runtime/windows.container.d/setup.conf ]]
+grep -q '127.0.0.1:3389:3389/tcp' "$tmp/unit"
+rm "$tmp/fail" "$tmp/install" "$tmp/preflight-passed"
+reject _check
+touch "$storage/.partial"
+reject setup
+rm "$storage/.partial"
+touch "$tmp/not-cached"
+"$launcher" setup >/dev/null
+[[ -f $tmp/pulled && -f $tmp/preflight-passed ]]
+rm "$tmp/not-cached"
+check_hardening "$tmp/install"
+echo 'PASS systemd and container hardening in both modes'
+grep -q '127.0.0.1:8006:8006/tcp' "$tmp/install"
+grep -q 'MANUAL=Y' "$tmp/install"
+if grep '^ExecStart=' "$tmp/install" | grep -Eq ':3389:|--privileged|NET_ADMIN|/dev/net/tun'; then exit 1; fi
+[[ ! -e $runtime/windows.container.d/setup.conf ]]
+grep -q '127.0.0.1:3389:3389/tcp' "$tmp/unit"
+[[ $(stat -c %a "$storage") == 700 && $(stat -c %a "$root/exchange") == 700 ]]
+echo 'PASS first install, cleanup after failure and private directories'
+
+reject _check
+touch "$storage/windows.boot"
+echo win11x64.iso >"$storage/windows.base"
+echo windows_secure >"$storage/windows.mode"
+echo 6.06 >"$storage/windows.ver"
+echo fixture >"$storage/windows_secure.vars"
+echo fixture >"$storage/windows_secure.tpm"
+reject _check
+qemu-img create -q -f qcow2 "$storage/data.qcow2" 80G
+reject _check
+qemu-io -f qcow2 -c 'write -P 1 0 512' "$storage/data.qcow2" >/dev/null
+"$launcher" _check
+reject setup
+touch "$runtime/windows.container.d/setup.conf"
+reject _check
+WINDOWS_SETUP_PID=99999999 reject _check
+rm "$runtime/windows.container.d/setup.conf"
+sed -i 's|/windows/storage|/wrong/storage|' "$tmp/unit"
+reject _check
+systemctl --user daemon-reload
+sed -i 's/VERSION=11 /VERSION=10 /' "$tmp/unit"
+reject _check
+systemctl --user daemon-reload
+touch "$storage/custom.iso"
+reject _check
+rm "$storage/custom.iso"
+rm "$storage/windows.boot"
+reject _check
+touch "$storage/windows.boot"
+echo other.iso >"$storage/windows.base"
+reject _check
+echo win11x64.iso >"$storage/windows.base"
+sed -i 's/@sha256:\(.\)\(.*\)$/@sha256:\2\1/' "$unit"
+systemctl --user daemon-reload
+reject _check
+echo 'PASS normal startup requires the reviewed image and installed disk state'

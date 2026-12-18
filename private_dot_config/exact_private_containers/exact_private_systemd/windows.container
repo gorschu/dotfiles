@@ -1,0 +1,32 @@
+[Unit]
+Description=Windows desktop
+Documentation=https://github.com/dockur/windows
+AssertHost=artemis
+AssertPathIsMountPoint=%h/data
+AssertPathIsEncrypted=%h/data
+AssertPathExists=%h/data/.ready
+AssertPathExists=/dev/kvm
+
+[Container]
+ContainerName=windows
+Image=docker.io/dockurr/windows:6.06@sha256:16fd7c39a3e48bb946d29c59dc6015942e5b900a1fa5d7e5552053bfc48ee2ea
+Pull=never
+NoNewPrivileges=true
+Ulimit=core=0:0
+# Refuse to replace an unrelated container with the same name.
+PodmanArgs=--replace=false
+AddDevice=/dev/kvm
+Volume=%h/data/windows/storage:/storage:Z
+PublishPort=127.0.0.1:3389:3389/tcp
+Environment=VERSION=11 CPU_CORES=4 RAM_SIZE=8G KVM=Y
+Environment=DISK_SIZE=80G DISK_FMT=qcow2 ALLOCATE=N
+Environment=NETWORK=user SAMBA=N AUTOLOGIN=N
+Environment=BOOT_MODE=windows_secure TPM=Y
+StopTimeout=120
+
+[Service]
+UMask=0077
+LimitCORE=0
+ExecStartPre=%h/.local/bin/windows _check
+Restart=no
+TimeoutStopSec=150

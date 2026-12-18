@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+data="$HOME/data"
+root="$data/windows"
+storage="$root/storage"
+unit="${XDG_CONFIG_HOME:-$HOME/.config}/containers/systemd/windows.container"
+lock="${XDG_RUNTIME_DIR:?No user session}/windows.lock"
+override="$XDG_RUNTIME_DIR/containers/systemd/windows.container.d/setup.conf"
+pin="$root/.dockur-image"
+
+fail() {
+  printf 'windows: %s\n' "$*" >&2
+  exit 1
+}
+
+check_parent() {
+  local source
+  [[ -f $data/.ready && ! -L $data/.ready && ! -L $data ]] || fail "Data volume is not ready."
+  source=$(findmnt -rn --nofsroot -t btrfs -o SOURCE -M "$data") || fail "Expected Btrfs at $data."
+  [[ $(lsblk -dnro TYPE "$source") == crypt ]] || fail "Expected encrypted data volume."
+  [[ -d $root && -O $root && ! -L $root && $(stat -c %i:%a "$root") == 256:700 &&
+     $(findmnt -rn -o TARGET -T "$root") == "$data" ]] || fail "Expected the Ansible subvolume at $root."
+  [[ $(getenforce) == Enforcing ]] || fail "SELinux must be enforcing."
+}
+
+check_children() {
+  local dir
+  for dir in "$storage" "$root/exchange"; do
+    [[ ! -L $dir ]] || fail "Refusing symlink at $dir."
+    if [[ -e $dir || $1 == required ]]; then
+      [[ -d $dir && -O $dir && $(stat -c %a "$dir") == 700 &&
+         $(findmnt -rn -o TARGET -T "$dir") == "$data" ]] || fail "Expected a private directory at $dir."
+    fi
+  done
+}
+
+read_image() {
+  image=$(sed -n 's/^Image=//p' "$unit") || fail "Cannot read $unit."
+  [[ $image =~ ^docker\.io/dockurr/windows:([0-9.]+)@sha256:[a-f0-9]{64}$ ]] ||
+    fail "Expected a pinned Dockur image in $unit."
+  version=${BASH_REMATCH[1]}
+}
+
+check_empty() {
+  [[ ! -e $pin && ! -L $pin ]] || fail "Setup has already run. Inspect $root."
+  if [[ -d $storage ]]; then
+    local entry
+    entry=$(find "$storage" -mindepth 1 -maxdepth 1 -print -quit) || fail "Cannot inspect storage."
+    [[ -z $entry ]] || fail "Setup requires empty storage. Inspect $storage."
+  fi
+}
+
+# Dockur may re-enter installation if its source, boot marker or disk changes.
+# Check the same first 100 KiB of guest data as the pinned image's hasData().
+check_disk() (
+  local disk="$storage/data.qcow2" header file
+  [[ -f $pin && ! -L $pin && $(<"$pin") == "$image" ]] ||
+    fail "Missing or changed image pin. Review the installation before starting."
+  shopt -s nullglob dotglob nocaseglob
+  for file in "$storage"/*; do
+    [[ ! -L $file ]] || fail "Refusing storage symlink: $file"
+  done
+  local media=("$storage"/*.iso "$storage"/data.img "$storage"/windows.img "$storage"/windows.system)
+  for file in "${media[@]}"; do
+    [[ ! -e $file ]] || fail "Unexpected installation media: $file"
+  done
+  for file in windows.ver windows.base windows.mode windows_secure.vars windows_secure.tpm data.qcow2; do
+    [[ -f $storage/$file && -s $storage/$file ]] || fail "Missing or empty $file."
+  done
+  [[ -f $storage/windows.boot && $(<"$storage/windows.ver") == "$version" &&
+     $(<"$storage/windows.base") == win11x64.iso && $(<"$storage/windows.mode") == windows_secure ]] ||
+    fail "Incomplete or unexpected Windows boot state."
+  qemu-img info --output=json -f qcow2 "$disk" |
+    jq -e '."virtual-size" == 80 * 1024 * 1024 * 1024 and (has("backing-filename") | not)' >/dev/null ||
+    fail "Expected the standalone 80 GiB qcow2 disk."
+  header=$(mktemp "$XDG_RUNTIME_DIR/windows-header.XXXXXXXX")
+  trap 'rm -f -- "$header"' EXIT
+  qemu-img dd -f qcow2 -O raw bs=102400 count=1 "if=$disk" "of=$header" ||
+    fail "Cannot read the guest disk."
+  [[ $(stat -c %s "$header") == 102400 ]] || fail "Short read from guest disk."
+  local rc=0
+  cmp -s -n 102400 "$header" /dev/zero || rc=$?
+  (( rc == 1 )) || fail "Guest disk is empty or unreadable."
+)
+
+check_unit() {
+  local command port=$1
+  command=$(systemctl --user show windows.service -p ExecStart --value) || fail "Cannot inspect windows.service."
+  [[ $command == *"$image"* && $command == *"--env VERSION=11 "* &&
+     $command == *"-v $storage:/storage:Z "* && $command == *"--publish 127.0.0.1:$port:$port/tcp "* &&
+     ${command#*--publish } != *--publish* ]] || fail "Unexpected image, version, storage or port in windows.service."
+  if [[ $port == 8006 ]]; then
+    [[ $command == *"--env MANUAL=Y "* ]] || fail "Interactive setup is not enabled."
+  else
+    [[ $command != *MANUAL=Y* ]] || fail "Installer settings are still loaded."
+  fi
+}
+
+# Also runs on a direct systemctl start. A leftover drop-in cannot authorize setup.
+preflight() {
+  local pid=${WINDOWS_SETUP_PID:-}
+  check_parent
+  check_children required
+  read_image
+  if [[ -n $pid ]]; then
+    [[ $pid =~ ^[0-9]+$ && -f $override && /proc/$pid/fd/9 -ef $lock ]] ||
+      fail "Stale setup override. Inspect $override."
+    check_unit 8006
+    check_empty
+  else
+    [[ ! -e $override && ! -L $override ]] || fail "Setup override present. Inspect $override."
+    check_unit 3389
+    check_disk
+  fi
+}
+
+remove_override() {
+  rm -f -- "$override"
+  systemctl --user daemon-reload
+}
+
+setup() {
+  local available dir
+  exec 9>"$lock"
+  flock -n 9 || fail "Another Windows operation is in progress."
+  [[ ! -e $override && ! -L $override ]] || fail "Setup override already exists. Inspect $override."
+  if systemctl --user is-active --quiet windows.service; then
+    fail "Windows is already running."
+  fi
+  if podman container exists windows; then
+    fail "A Podman container named windows already exists."
+  elif (( $? != 1 )); then
+    fail "Cannot check for an existing Windows container."
+  fi
+  check_parent
+  cd -- "$root"
+  check_children optional
+  check_empty
+  read_image
+  available=$(df -B1 --output=avail "$root" | tail -n 1)
+  # Leave room for the full disk plus setup media and working files.
+  (( available >= 96 * 1024 * 1024 * 1024 )) || fail "Setup needs 96 GiB free on $data."
+  # Containers/image accepts a digest without the version tag for registry pulls.
+  if ! podman image exists "$image"; then
+    podman pull "${image%:*@*}@${image#*@}" || fail "Could not fetch the pinned Dockur image."
+  fi
+  for dir in "$storage" "$root/exchange"; do
+    [[ -d $dir ]] || mkdir -m 0700 -- "$dir"
+  done
+
+  mkdir -p -- "${override%/*}"
+  trap remove_override EXIT
+  trap 'exit 1' HUP INT TERM
+  cat > "$override" <<EOF
+[Container]
+PublishPort=
+PublishPort=127.0.0.1:8006:8006/tcp
+Environment=MANUAL=Y
+
+[Service]
+Environment=WINDOWS_SETUP_PID=$$
+EOF
+  systemctl --user daemon-reload
+  check_unit 8006
+  systemctl --user start windows.service || fail "Setup failed. Check journalctl --user -u windows.service."
+  (set -o noclobber; printf '%s\n' "$image" > "$pin")
+  echo "Open http://127.0.0.1:8006 for setup. Shut down Windows after enabling RDP."
+}
+
+case "$*" in
+  setup) setup ;;
+  _check) preflight ;;
+  *) fail "Usage: windows setup" ;;
+esac
