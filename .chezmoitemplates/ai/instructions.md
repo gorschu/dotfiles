@@ -1,14 +1,15 @@
 {{- $shared := ".chezmoitemplates/ai/shared.md.asc" -}}
-{{- $profile := ternary ".chezmoitemplates/ai/work.md.asc" ".chezmoitemplates/ai/personal.md.asc" .work -}}
-{{- $harness := printf ".chezmoitemplates/ai/personal/%s.md.asc" .agent -}}
+{{- $scope := ternary "work" "personal" .work -}}
+{{- $profile := printf ".chezmoitemplates/ai/%s.md.asc" $scope -}}
+{{- $harness := printf ".chezmoitemplates/ai/%s/%s.md.asc" $scope .agent -}}
 <!-- Managed by chezmoi.
 Shared preferences: {{ $shared }}
 Profile preferences: {{ $profile }}
-{{ if not .work }}Harness-specific preferences: {{ $harness }}
-{{ end }}-->
+Harness-specific preferences: {{ $harness }}
+-->
 
 {{ include $profile | decrypt | trim }}
 
-{{ include $shared | decrypt | trim }}{{ if not .work }}
+{{ include $shared | decrypt | trim }}
 
-{{ include $harness | decrypt | trim }}{{ end }}
+{{ include $harness | decrypt | trim }}
