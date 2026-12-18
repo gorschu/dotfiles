@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Use real Quadlet generation and a tiny disposable qcow2. Never contact systemd or Podman.
+# Use real Quadlet generation and a disposable qcow2. Stub service, network and desktop calls.
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -18,6 +18,9 @@ install -m 755 "$repo/private_dot_local/bin/executable_windows" "$launcher"
 cp "$repo/private_dot_config/exact_private_containers/exact_private_systemd/windows.container" "$unit"
 export QUADLET_UNIT_DIRS="$runtime:$config"
 export FIXTURE="$tmp"
+export CID
+CID=$(printf 'a%.0s' {1..64})
+echo inactive >"$tmp/state"
 
 cat >"$tmp/bin/stub" <<'STUB'
 #!/usr/bin/env bash
@@ -42,9 +45,38 @@ case ${0##*/} in
       exec /usr/bin/stat "$@"
     fi ;;
   df) printf 'Avail\n%s\n' "${FREE_BYTES:-150000000000}" ;;
+  sleep) : ;;
+  ncat)
+    [[ $* == *'127.0.0.1 3389' ]]
+    cat >"$FIXTURE/request"
+    if [[ -e $FIXTURE/crash ]]; then
+      echo failed >"$FIXTURE/state"
+      exit 1
+    elif [[ -e $FIXTURE/not-ready ]]; then
+      printf 'not RDP'
+    else
+      printf '\x03\x00\x00\x13\x0e\xd0\x00\x00\x12\x34\x00\x02\x0f\x08\x00\x02\x00\x00\x00'
+    fi ;;
+  xfreerdp)
+    flock -n "$XDG_RUNTIME_DIR/windows.lock" true
+    printf '%s\n' "$@" >"$FIXTURE/rdp"
+    exit "${CLIENT_RC:-0}" ;;
   podman)
     case "$1 $2" in
       'container exists') [[ -e $FIXTURE/collision ]] ;;
+      'container inspect')
+        [[ $3 == windows && $(<"$FIXTURE/state") == active ]]
+        printf '[{"Id":"%s","State":{"Running":true,"ConmonPid":%s}}]\n' "$CID" "${MONITOR_PID:-42}" ;;
+      "port $CID") echo "${PUBLISHED:-3389/tcp -> 127.0.0.1:3389}" ;;
+      'exec -i')
+        [[ $* == "exec -i $CID nc -q 1 -w 1 -U /run/shm/monitor.sock" ]]
+        grep -Fxq system_powerdown
+        touch "$FIXTURE/acpi" ;;
+      'wait --condition=removed')
+        [[ $3 == "$CID" && -e $FIXTURE/acpi ]]
+        if [[ -e $FIXTURE/hung ]]; then exit 124; fi
+        echo "${FINAL_STATE:-inactive}" >"$FIXTURE/state"
+        echo "${GUEST_RC:-0}" ;;
       'image exists') [[ ! -e $FIXTURE/not-cached ]] ;;
       'pull docker.io/dockurr/windows@sha256:'*) touch "$FIXTURE/pulled" ;;
       *) echo "unexpected podman $*" >&2; exit 1 ;;
@@ -52,13 +84,23 @@ case ${0##*/} in
   systemctl)
     [[ $1 == --user ]]
     case $2 in
-      is-active) [[ -e "$FIXTURE/active" ]] ;;
       daemon-reload)
         /usr/lib/systemd/system-generators/podman-system-generator --user --dryrun > "$FIXTURE/unit" 2>"$FIXTURE/errors" ||
           { cat "$FIXTURE/errors" >&2; exit 1; }
         ;;
-      show) sed -n "/^ExecStart=/s|%h|$HOME|gp" "$FIXTURE/unit" ;;
+      show)
+        if [[ $* == *ExecStart* ]]; then
+          sed -n "/^ExecStart=/s|%h|$HOME|gp" "$FIXTURE/unit"
+        else
+          printf 'MainPID=42\nActiveState=%s\nLoadState=%s\n' "$(<"$FIXTURE/state")" "${LOAD:-loaded}"
+        fi ;;
       start)
+        if ! grep -q '^Environment=WINDOWS_SETUP_PID=' "$FIXTURE/unit"; then
+          echo start >>"$FIXTURE/starts"
+          "$HOME/.local/bin/windows" _check
+          echo active >"$FIXTURE/state"
+          exit 0
+        fi
         cp "$FIXTURE/unit" "$FIXTURE/install"
         pid=$(sed -n 's/^Environment=WINDOWS_SETUP_PID=//p' "$FIXTURE/unit")
         [[ $pid =~ ^[0-9]+$ ]]
@@ -71,7 +113,7 @@ case ${0##*/} in
 esac
 STUB
 chmod +x "$tmp/bin/stub"
-for cmd in getenforce findmnt lsblk stat df podman systemctl; do
+for cmd in getenforce findmnt lsblk stat df podman systemctl sleep ncat xfreerdp; do
   ln -s stub "$tmp/bin/$cmd"
 done
 
@@ -118,9 +160,11 @@ reject setup
 mv "$tmp/unmounted" "$tmp/other-mount"
 reject setup
 rm "$tmp/other-mount"
-touch "$tmp/active"
+echo active >"$tmp/state"
 reject setup
-rm "$tmp/active"
+echo deactivating >"$tmp/state"
+reject setup
+echo inactive >"$tmp/state"
 touch "$tmp/collision"
 reject setup
 rm "$tmp/collision"
@@ -147,6 +191,8 @@ echo 'PASS invalid storage leaves no guest files'
 (
   flock -n 8
   reject setup
+  reject
+  reject stop
 ) 8>"$XDG_RUNTIME_DIR/windows.lock"
 [[ -z $(ls -A "$root") ]]
 mkdir -p "$runtime/windows.container.d"
@@ -210,6 +256,91 @@ touch "$storage/windows.boot"
 echo other.iso >"$storage/windows.base"
 reject _check
 echo win11x64.iso >"$storage/windows.base"
+rm "$XDG_RUNTIME_DIR/windows.lock"
+[[ $("$launcher" status) == stopped && ! -e $XDG_RUNTIME_DIR/windows.lock ]]
+"$launcher" stop >/dev/null
+reject --unknown
+reject --exchange status
+LOAD=not-found reject status
+touch "$tmp/collision"
+reject
+reject stop
+rm "$tmp/collision"
+echo deactivating >"$tmp/state"
+[[ $("$launcher" status) == stopping ]]
+reject
+echo activating >"$tmp/state"
+[[ $("$launcher" status) == starting ]]
+reject --exchange
+echo failed >"$tmp/state"
+reject status
+reject stop
+reject
+echo inactive >"$tmp/state"
+[[ ! -e $tmp/starts && ! -e $tmp/acpi && ! -e $tmp/rdp ]]
+echo 'PASS status, idle stop and refusal of conflicting or failed services'
+
+rm "$storage/windows.boot"
+reject
+[[ ! -e $tmp/rdp ]]
+touch "$storage/windows.boot"
+rm "$tmp/starts"
+"$launcher"
+[[ $("$launcher" status) == running ]]
+printf '%s\n' /v:127.0.0.1:3389 /sec:nla +force-console-callbacks +dynamic-resolution \
+  -drives -home-drive >"$tmp/common"
+cp "$tmp/common" "$tmp/plain"
+echo -clipboard >>"$tmp/plain"
+cmp "$tmp/plain" "$tmp/rdp"
+printf '\x03\x00\x00\x13\x0e\xe0\x00\x00\x00\x00\x00\x01\x00\x08\x00\x03\x00\x00\x00' |
+  cmp - "$tmp/request"
+"$launcher" --exchange
+cp "$tmp/common" "$tmp/shared"
+printf '%s\n' /clipboard:direction-to:all,files-to:off "/drive:exchange,$root/exchange" >>"$tmp/shared"
+cmp "$tmp/shared" "$tmp/rdp"
+rc=0
+CLIENT_RC=17 "$launcher" || rc=$?
+[[ $rc == 17 && $(<"$tmp/starts") == start ]]
+cmp "$tmp/plain" "$tmp/rdp"
+echo 'PASS single start, client exit status and isolated reconnect after exchange'
+
+rm "$tmp/rdp"
+mv "$root/exchange" "$tmp/exchange"
+ln -s "$tmp" "$root/exchange"
+reject --exchange
+unlink "$root/exchange"
+mv "$tmp/exchange" "$root/exchange"
+PUBLISHED='8006/tcp -> 127.0.0.1:8006' reject
+MONITOR_PID=99 reject
+MONITOR_PID=99 reject stop
+touch "$tmp/crash"
+reject
+grep -q failed "$tmp/out"
+echo active >"$tmp/state"
+rm "$tmp/crash"
+touch "$tmp/not-ready"
+reject
+grep -qi 'timed out' "$tmp/out"
+rm "$tmp/not-ready"
+[[ ! -e $tmp/rdp && ! -e $tmp/acpi ]]
+echo 'PASS RDP timeout, setup port, wrong container and unsafe exchange path'
+
+touch "$tmp/hung"
+reject stop
+[[ -e $tmp/acpi && $("$launcher" status) == running ]]
+rm "$tmp/hung" "$tmp/acpi"
+GUEST_RC=137 reject stop
+grep -q '137' "$tmp/out"
+echo active >"$tmp/state"
+FINAL_STATE=deactivating reject stop
+grep -q 'Timed out' "$tmp/out"
+echo active >"$tmp/state"
+"$launcher" stop >/dev/null
+rm "$tmp/acpi"
+"$launcher" stop >/dev/null
+[[ $("$launcher" status) == stopped && ! -e $tmp/acpi && $(<"$tmp/starts") == start ]]
+echo 'PASS graceful ACPI shutdown, timeout, forced exit and repeat stop'
+
 sed -i 's/@sha256:\(.\)\(.*\)$/@sha256:\2\1/' "$unit"
 systemctl --user daemon-reload
 reject _check

@@ -121,19 +121,26 @@ remove_override() {
   systemctl --user daemon-reload
 }
 
-setup() {
-  local available dir
+lock_operation() {
   exec 9>"$lock"
   flock -n 9 || fail "Another Windows operation is in progress."
-  [[ ! -e $override && ! -L $override ]] || fail "Setup override already exists. Inspect $override."
-  if systemctl --user is-active --quiet windows.service; then
-    fail "Windows is already running."
-  fi
+}
+
+check_name_free() {
   if podman container exists windows; then
     fail "A Podman container named windows already exists."
   elif (( $? != 1 )); then
     fail "Cannot check for an existing Windows container."
   fi
+}
+
+setup() {
+  local available dir
+  lock_operation
+  [[ ! -e $override && ! -L $override ]] || fail "Setup override already exists. Inspect $override."
+  read_service
+  [[ $state == stopped ]] || fail "Windows is $state. Setup requires a stopped service."
+  check_name_free
   check_parent
   cd -- "$root"
   check_children optional
@@ -169,8 +176,130 @@ EOF
   echo "Open http://127.0.0.1:8006 for setup. Shut down Windows after enabling RDP."
 }
 
-case "$*" in
+read_service() {
+  local properties key value loaded='' active=''
+  properties=$(systemctl --user show windows.service -p LoadState,ActiveState,MainPID) ||
+    fail "Cannot inspect windows.service."
+  main_pid=
+  while IFS='=' read -r key value; do
+    case $key in
+      LoadState) loaded=$value ;;
+      ActiveState) active=$value ;;
+      MainPID) main_pid=$value ;;
+    esac
+  done <<<"$properties"
+  [[ $loaded == loaded ]] || fail "windows.service is unavailable. Check systemctl --user status windows.service."
+  case $active in
+    active) state=running ;;
+    inactive) state=stopped ;;
+    activating) state=starting ;;
+    deactivating) state=stopping ;;
+    *) fail "Service state: $active. Check journalctl --user -u windows.service." ;;
+  esac
+}
+
+# Quadlet uses conmon as MainPID. Never operate on a container by name alone.
+running_container() {
+  local id
+  [[ $main_pid =~ ^[1-9][0-9]*$ ]] || fail "Missing service PID."
+  id=$(podman container inspect windows | jq -er --arg pid "$main_pid" '
+    .[0] | select(.State.Running and (.State.ConmonPid | tostring) == $pid) | .Id
+  ') || fail "Cannot match the Windows container to windows.service."
+  [[ $id =~ ^[0-9a-f]{64}$ ]] || fail "Invalid container ID."
+  echo "$id"
+}
+
+rdp_ready() {
+  local reply
+  # A forwarded TCP port opens before Windows boots. Request TLS and CredSSP
+  # in an X.224 connection request. Check the reply even when ncat reaches
+  # its idle timeout because the server is waiting for the TLS handshake.
+  reply=$(printf '\x03\x00\x00\x13\x0e\xe0\x00\x00\x00\x00\x00\x01\x00\x08\x00\x03\x00\x00\x00' |
+    timeout 2 ncat --no-shutdown -w 1 -i 1 127.0.0.1 3389 2>/dev/null |
+    od -An -tx1 -N19 | tr -d ' \n') || :
+  [[ $reply == 030000130ed0????????0002??080002000000 ]]
+}
+
+wait_for_rdp() {
+  local attempt deadline=$((SECONDS + 120))
+  for ((attempt=0; attempt<60 && SECONDS<deadline; attempt++)); do
+    rdp_ready && return 0
+    read_service
+    [[ $state == running ]] || fail "Windows is $state. Check journalctl --user -u windows.service."
+    sleep 2
+  done
+  fail "Timed out waiting for RDP. Check journalctl --user -u windows.service."
+}
+
+connect() {
+  local id
+  local args=(/v:127.0.0.1:3389 /sec:nla +force-console-callbacks +dynamic-resolution -drives -home-drive)
+  command -v xfreerdp >/dev/null || fail "Install freerdp."
+  command -v ncat >/dev/null || fail "Install nmap-ncat."
+  lock_operation
+  read_service
+  case $state in
+    stopped)
+      check_name_free
+      systemctl --user start windows.service || fail "Start failed. Check journalctl --user -u windows.service."
+      read_service ;;
+    running) ;;
+    *) fail "Windows is $state. Try again later." ;;
+  esac
+  id=$(running_container)
+  [[ $(podman port "$id") == '3389/tcp -> 127.0.0.1:3389' ]] ||
+    fail "RDP is not published as expected. Finish setup and shut down Windows first."
+  exec 9>&-
+
+  wait_for_rdp
+  read_service
+  [[ $state == running && $(running_container) == "$id" ]] || fail "Windows changed while connecting."
+  check_parent
+  check_children required
+  if [[ $1 == --exchange ]]; then
+    args+=('/clipboard:direction-to:all,files-to:off' "/drive:exchange,$root/exchange")
+  else
+    args+=(-clipboard)
+  fi
+  exec xfreerdp "${args[@]}"
+}
+
+stop() {
+  local id code
+  lock_operation
+  read_service
+  if [[ $state == stopped ]]; then
+    check_name_free
+    echo stopped
+    return
+  fi
+  [[ $state == running ]] || fail "Windows is $state. Check windows status."
+  id=$(running_container)
+  # Dockur can escalate a container stop to SIGKILL. Send only the ACPI
+  # power button event and let Windows close its applications.
+  timeout 5 podman exec -i "$id" nc -q 1 -w 1 -U /run/shm/monitor.sock \
+    <<<'system_powerdown' >/dev/null || fail "Cannot request shutdown. Use the Windows Start menu."
+  code=$(timeout 150 podman wait --condition=removed "$id") ||
+    fail "Shutdown timed out or could not be verified. Check windows status."
+  [[ $code == 0 ]] || fail "Unclean shutdown (exit $code). Check journalctl --user -u windows.service."
+  local attempt
+  for ((attempt=0; attempt<10; attempt++)); do
+    read_service
+    if [[ $state == stopped ]]; then
+      echo stopped
+      return
+    fi
+    sleep 1
+  done
+  fail "Timed out waiting for windows.service to stop."
+}
+
+(( $# <= 1 )) || fail "Usage: windows [setup|--exchange|status|stop]"
+case ${1:-} in
   setup) setup ;;
   _check) preflight ;;
-  *) fail "Usage: windows setup" ;;
+  ''|--exchange) connect "${1:-}" ;;
+  status) read_service; echo "$state" ;;
+  stop) stop ;;
+  *) fail "Usage: windows [setup|--exchange|status|stop]" ;;
 esac
