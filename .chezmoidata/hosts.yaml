@@ -6,6 +6,7 @@ hosts:
     has_pim: true
     is_laptop: false
     has_gaming: true
+    has_windows: true
     flatpak:
       apps:
         - com.valvesoftware.Steam
