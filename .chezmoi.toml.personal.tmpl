@@ -1,6 +1,7 @@
 encryption = "gpg"
 
 [gpg]
+    command = {{ joinPath .sourceDir "bootstrap" "chezmoi-gpg" | quote }}
     recipient = "0xDEE550054AA972F6"
     suffix = ".asc"
 

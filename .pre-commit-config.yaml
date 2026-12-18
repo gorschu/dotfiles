@@ -1,4 +1,14 @@
 repos:
+  - repo: local
+    hooks:
+      - id: check-shared-gpg
+        name: Check shared GPG recipients
+        language: system
+        entry: bootstrap/gpg/check-shared
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+
   # Secret scanning
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.1

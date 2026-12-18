@@ -126,3 +126,21 @@ fresh temporary GNUPGHOME before replacing any real `~/.gnupg`.
 
 Do not use the daily keyring as the source for `master_secret`; it intentionally
 lacks the usable primary secret key.
+
+## Sharing encrypted sources between profiles
+
+After pulling the configuration templates, run `chezmoi init` once per machine.
+Check that `gpg.command` points to `bootstrap/chezmoi-gpg` in the permanent checkout.
+
+To share a source, add its exact repository path to `bootstrap/gpg/shared-files`, one path per line.
+Use `chezmoi edit-encrypted` on that file and stage both changes together.
+For a new file, first create an encrypted placeholder with `chezmoi encrypt`.
+Only `edit-encrypted` passes the original path through to the wrapper.
+The commit hook checks the number of hidden recipients. Verify access from both profiles after enrollment.
+
+The fingerprints in `bootstrap/gpg/recipients` identify the two primary keys.
+Each `*-public.gpg` holds the named public certificate encrypted to the other profile.
+After rotation, verify the fingerprints, refresh both encrypted exports and re-encrypt the listed sources
+while the old decryption keys remain available. Keep raw certificates and private keys out of Git.
+
+Run `bootstrap/gpg/test-shared` to exercise both profiles with disposable keys.

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# A stale chezmoi config can silently save a shared file to just one key.
+set -euo pipefail
+gpg=/usr/bin/gpg
+[[ $OSTYPE == darwin* ]] && gpg=gpg
+git show :bootstrap/gpg/shared-files | while IFS= read -r path || [[ -n $path ]]; do
+  [[ -n $path ]] || continue
+  if ! git show ":$path" |
+    "$gpg" --no-options --no-autostart --batch --list-only --decrypt --status-fd 1 |
+    awk '$2 == "ENC_TO" { count++; if ($3 != "0000000000000000") exit 1 } END { if (count != 2) exit 1 }'
+  then
+    echo "$path must have two hidden recipients. Check chezmoi init and re-edit the encrypted source." >&2
+    exit 1
+  fi
+done

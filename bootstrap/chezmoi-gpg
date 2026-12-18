@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# chezmoi edit-encrypted mirrors each input's path relative to HOME in its temporary directory.
+set -euo pipefail
+gpg=/usr/bin/gpg
+[[ $OSTYPE == darwin* ]] && gpg=gpg
+root=${0%/bootstrap/chezmoi-gpg}
+keys=$root/bootstrap/gpg
+if [[ ! ${!#} =~ /chezmoi-edit-encrypted[0-9]+/(.*)$ ]]; then
+  exec "$gpg" "$@"
+fi
+file=$HOME/${BASH_REMATCH[1]}
+[[ $file == "$root/"* ]] || exec "$gpg" "$@"
+path=${file#"$root/"}
+if [[ $path == .worktrees/*/* ]]; then
+  path=${path#.worktrees/*/}
+fi
+grep -Fxq -e "$path" "$keys/shared-files" || {
+  [[ $? == 1 ]] || exit 1
+  exec "$gpg" "$@"
+}
+
+die() { echo "chezmoi-gpg: $*" >&2; exit 1; }
+[[ $# == 7 && $1 == --armor && $2 == --output && $4 == --recipient && $6 == --encrypt ]] ||
+  die "unexpected GPG arguments for $path"
+local_key=
+peer=
+while read -r name fingerprint; do
+  [[ $fingerprint =~ ^[A-F0-9]{40}$ && $name =~ ^(personal|work)$ ]] || die "invalid recipient entry"
+  if [[ $5 == "0x${fingerprint: -16}" ]]; then
+    local_key=$fingerprint
+  else
+    [[ -z $peer ]] || die "ambiguous recipient for $path"
+    peer=$name
+    expected=$fingerprint
+  fi
+done < "$keys/recipients"
+[[ -n $local_key && -n $peer ]] || die "unknown recipient for $path"
+
+umask 077
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/chezmoi-gpg.XXXXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+cert=$tmp/peer.gpg
+"$gpg" --batch --quiet --output "$cert" --decrypt "$keys/$peer-public.gpg"
+# --recipient-file trusts its input. Require exactly one pinned, usable public certificate.
+actual=$("$gpg" --batch --with-colons --show-keys "$cert" | awk -F: '
+  $1 == "sec" { exit 1 }
+  $1 == "pub" { if ($2 ~ /[redi]/ || $12 !~ /E/) exit 1; primary = 1 }
+  $1 == "fpr" && primary { print $10; primary = 0 }
+')
+[[ $actual == "$expected" ]] || die "invalid $peer public certificate"
+"$gpg" --batch --no-encrypt-to --throw-keyids --recipient-file "$cert" \
+  --armor --output "$3" --recipient "$local_key" --encrypt "$7"

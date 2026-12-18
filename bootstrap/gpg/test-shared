@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# Exercise real chezmoi edits with separate disposable GPG homes.
+set -euo pipefail
+umask 077
+root=$(cd "$(dirname "$0")/../.." && pwd)
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/chezmoi-test.XXXXXXXX")
+export HOME="$tmp/home" TMPDIR="$tmp"
+export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share"
+src="$XDG_DATA_HOME/chezmoi"
+keys="$src/bootstrap/gpg"
+gpg=/usr/bin/gpg
+[[ $OSTYPE == darwin* ]] && gpg=gpg
+
+gpgconf=$(dirname "$(command -v "$gpg")")/gpgconf
+cleanup() {
+  for dir in "$tmp/personal" "$tmp/work"; do
+    [[ -d $dir ]] || continue
+    export GNUPGHOME="$dir"
+    "$gpgconf" --kill gpg-agent
+    socketdir=$("$gpgconf" --list-dirs socketdir)
+    if [[ $socketdir == */gnupg/d.* && -d $socketdir ]]; then
+      rmdir "$socketdir"
+    fi
+  done
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
+mkdir -p "$keys" "$src/example" "$src/private"
+cp "$root/bootstrap/chezmoi-gpg" "$src/bootstrap/"
+printf '%s\n' 'example/shared.md.asc' 'extra file.asc' > "$keys/shared-files"
+
+for role in personal work; do
+  export GNUPGHOME="$tmp/$role"
+  mkdir "$GNUPGHOME"
+  touch "$GNUPGHOME/common.conf"
+  printf '%s\n' quiet throw-keyids no-auto-key-locate > "$GNUPGHOME/gpg.conf"
+  if [[ $role == personal ]]; then
+    algorithm=rsa2048
+    expiry=0
+  else
+    algorithm=default
+    expiry=1d
+  fi
+  "$gpg" --batch --quiet --passphrase '' --quick-generate-key "$role@example.invalid" "$algorithm" default "$expiry"
+  fp=$("$gpg" --quiet --with-colons --list-keys | awk -F: '$1=="fpr" && !seen++ {print $10}')
+  if [[ $role == personal ]]; then
+    "$gpg" --batch --quiet --passphrase '' --quick-add-key "$fp" rsa2048 encr 0
+  fi
+  "$gpg" --export > "$tmp/$role.pub"
+  printf '%s %s\n' "$role" "$fp" >> "$keys/recipients"
+  template=".chezmoi.toml.$role.tmpl"
+  cp "$root/$template" "$src/"
+  chezmoi execute-template --init "{{ includeTemplate \"$template\" .chezmoi }}" |
+    sed "s/^    recipient = .*/    recipient = \"0x${fp: -16}\"/" > "$tmp/$role.toml"
+  printf '\n[edit]\ncommand = "%s/editor"\nminDuration = "0s"\n' "$tmp" >> "$tmp/$role.toml"
+done
+cat > "$tmp/editor" <<'EDITOR'
+#!/bin/sh
+for f do echo changed >> "$f"; done
+EDITOR
+chmod +x "$tmp/editor"
+cd "$src"
+cm() {
+  GNUPGHOME="$tmp/$1" chezmoi --config "$tmp/$1.toml" "${@:2}"
+}
+for role in personal work; do
+  peer=work
+  [[ $role == work ]] && peer=personal
+  cm "$role" encrypt < "$tmp/$peer.pub" > "$keys/$peer-public.gpg"
+done
+
+shared=example/shared.md.asc
+private=private/shared.md.asc
+echo original | cm personal encrypt > "$shared"
+cp "$shared" "$private"
+cp "$shared" 'extra file.asc'
+cm personal edit-encrypted "$shared" "$private" 'extra file.asc'
+cm work edit-encrypted "$src/$shared"
+for role in personal work; do
+  [[ $(cm "$role" decrypt "$shared") == $'original\nchanged\nchanged' ]]
+  [[ $(cm "$role" decrypt 'extra file.asc') == $'original\nchanged' ]]
+done
+[[ $(cm personal decrypt "$private") == $'original\nchanged' ]]
+if cm work decrypt "$private" &>/dev/null; then exit 1; fi
+
+mkdir -p .worktrees/sample/example
+cp "$private" ".worktrees/sample/$shared"
+cm personal edit-encrypted ".worktrees/sample/$shared"
+[[ $(cm work decrypt ".worktrees/sample/$shared") == $'original\nchanged\nchanged' ]]
+
+cp "$shared" "$tmp/before"
+for failure in missing wrong expired; do
+  case $failure in
+    missing) mv "$keys/work-public.gpg" "$tmp/saved" ;;
+    wrong) cm personal encrypt < "$tmp/personal.pub" > "$keys/work-public.gpg" ;;
+    expired)
+      cp "$tmp/saved" "$keys/work-public.gpg"
+      echo "faked-system-time $(( $(date +%s) + 172800 ))" >> "$tmp/personal/gpg.conf" ;;
+  esac
+  [[ $(cm personal decrypt "$shared") == $'original\nchanged\nchanged' ]]
+  if cm personal edit-encrypted "$shared" &>/dev/null; then exit 1; fi
+  cmp "$shared" "$tmp/before"
+done
+echo 'Shared edits, isolation and missing, incorrect or expired certificates passed.'
+
+# Check the index, even with a valid unstaged copy hiding a bad staged edit.
+unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_COMMON_DIR
+git init --quiet
+git add bootstrap/gpg/shared-files "$shared" 'extra file.asc'
+"$root/bootstrap/gpg/check-shared"
+cp "$private" "$shared"
+git add "$shared"
+cp "$tmp/before" "$shared"
+if "$root/bootstrap/gpg/check-shared" &>/dev/null; then exit 1; fi
+echo 'Staged recipient checks passed.'
