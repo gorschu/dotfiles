@@ -63,7 +63,17 @@ case ${0##*/} in
     exit "${CLIENT_RC:-0}" ;;
   podman)
     case "$1 $2" in
-      'container exists') [[ -e $FIXTURE/collision ]] ;;
+      'container exists')
+        if [[ $3 == windows ]]; then
+          [[ -e $FIXTURE/collision ]]
+        else
+          [[ $3 == "$CID" ]] || exit 125
+          if [[ -e $FIXTURE/removing ]]; then
+            rm "$FIXTURE/removing"
+            exit 0
+          fi
+          exit "${EXISTS_RC:-1}"
+        fi ;;
       'container inspect')
         [[ $3 == windows && $(<"$FIXTURE/state") == active ]]
         printf '[{"Id":"%s","State":{"Running":true,"ConmonPid":%s}}]\n' "$CID" "${MONITOR_PID:-42}" ;;
@@ -72,11 +82,14 @@ case ${0##*/} in
         [[ $* == "exec -i $CID nc -q 1 -w 1 -U /run/shm/monitor.sock" ]]
         grep -Fxq system_powerdown
         touch "$FIXTURE/acpi" ;;
-      'wait --condition=removed')
+      'wait --ignore')
         [[ $3 == "$CID" && -e $FIXTURE/acpi ]]
-        if [[ -e $FIXTURE/hung ]]; then exit 124; fi
+        if [[ -n ${WAIT_ERROR:-} ]]; then exit "$WAIT_ERROR"; fi
         echo "${FINAL_STATE:-inactive}" >"$FIXTURE/state"
         echo "${GUEST_RC:-0}" ;;
+      'events --since')
+        [[ $* == *"--stream=false --filter container=$CID --filter event=died --format {{.ContainerExitCode}}" ]]
+        echo "${EVENT_CODE-0}" ;;
       'image exists') [[ ! -e $FIXTURE/not-cached ]] ;;
       'pull docker.io/dockurr/windows@sha256:'*) touch "$FIXTURE/pulled" ;;
       *) echo "unexpected podman $*" >&2; exit 1 ;;
@@ -325,10 +338,36 @@ rm "$tmp/not-ready"
 [[ ! -e $tmp/rdp && ! -e $tmp/acpi ]]
 echo 'PASS RDP timeout, setup port, wrong container and unsafe exchange path'
 
-touch "$tmp/hung"
-reject stop
+touch "$tmp/removing"
+[[ $("$launcher" stop) == stopped ]]
+[[ ! -e $tmp/removing ]]
+rm "$tmp/acpi"
+echo active >"$tmp/state"
+EXISTS_RC=0 reject stop
+grep -q 'Timed out' "$tmp/out"
+echo active >"$tmp/state"
+EXISTS_RC=125 reject stop
+grep -q 'Cannot verify' "$tmp/out"
+echo 'PASS delayed removal, stuck container and Podman lookup failure'
+
+echo active >"$tmp/state"
+GUEST_RC=-1 EVENT_CODE=137 reject stop
+grep -q '137' "$tmp/out"
+echo active >"$tmp/state"
+GUEST_RC=-1 EVENT_CODE='' reject stop
+grep -q 'Cannot verify the container exit code' "$tmp/out"
+echo active >"$tmp/state"
+[[ $(GUEST_RC=-1 EVENT_CODE=0 "$launcher" stop) == stopped ]]
+echo 'PASS early removal requires a clean exit event for the same container'
+
+echo active >"$tmp/state"
+rm "$tmp/acpi"
+WAIT_ERROR=125 reject stop
+grep -q 'Cannot wait for shutdown' "$tmp/out"
+WAIT_ERROR=124 reject stop
+grep -q 'Shutdown timed out' "$tmp/out"
 [[ -e $tmp/acpi && $("$launcher" status) == running ]]
-rm "$tmp/hung" "$tmp/acpi"
+rm "$tmp/acpi"
 GUEST_RC=137 reject stop
 grep -q '137' "$tmp/out"
 echo active >"$tmp/state"

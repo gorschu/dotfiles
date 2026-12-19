@@ -265,7 +265,7 @@ connect() {
 }
 
 stop() {
-  local id code
+  local id code attempt exists
   lock_operation
   read_service
   if [[ $state == stopped ]]; then
@@ -279,19 +279,32 @@ stop() {
   # power button event and let Windows close its applications.
   timeout 5 podman exec -i "$id" nc -q 1 -w 1 -U /run/shm/monitor.sock \
     <<<'system_powerdown' >/dev/null || fail "Cannot request shutdown. Use the Windows Start menu."
-  code=$(timeout 150 podman wait --condition=removed "$id") ||
-    fail "Shutdown timed out or could not be verified. Check windows status."
+  code=$(timeout 150 podman wait --ignore "$id") || {
+    if (( $? == 124 )); then fail "Shutdown timed out. Check windows status."; fi
+    fail "Cannot wait for shutdown. Check windows status."
+  }
+  # With --rm the container can disappear before wait starts. In that case
+  # --ignore returns -1. Only accept an exit event for this exact container.
+  if [[ $code == -1 ]]; then
+    code=$(timeout 5 podman events --since 3m --stream=false --filter "container=$id" \
+      --filter event=died --format '{{.ContainerExitCode}}') || fail "Cannot read the container exit event."
+  fi
+  [[ $code =~ ^[0-9]+$ ]] || fail "Cannot verify the container exit code."
   [[ $code == 0 ]] || fail "Unclean shutdown (exit $code). Check journalctl --user -u windows.service."
-  local attempt
   for ((attempt=0; attempt<10; attempt++)); do
     read_service
     if [[ $state == stopped ]]; then
-      echo stopped
-      return
+      exists=0
+      timeout 3 podman container exists "$id" || exists=$?
+      case $exists in
+        0) ;; # Auto-removal is still in progress.
+        1) echo stopped; return ;;
+        *) fail "Cannot verify container removal. Check windows status." ;;
+      esac
     fi
     sleep 1
   done
-  fail "Timed out waiting for windows.service to stop."
+  fail "Timed out waiting for windows.service to stop and the container to be removed."
 }
 
 (( $# <= 1 )) || fail "Usage: windows [setup|--exchange|status|stop]"
