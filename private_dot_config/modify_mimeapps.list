@@ -25,5 +25,7 @@ config.set("Default Applications", "x-scheme-handler/https", "firefox.desktop")
 config.set("Default Applications", "x-scheme-handler/mailto", "eu.betterbird.Betterbird.desktop")
 config.set("Default Applications", "x-scheme-handler/mid", "eu.betterbird.Betterbird.desktop")
 config.set("Default Applications", "message/rfc822", "eu.betterbird.Betterbird.desktop")
+config.set("Default Applications", "application/pdf", "okularApplication_pdf.desktop")
+config.set("Default Applications", "image/tiff", "okularApplication_tiff.desktop")
 
 config.write(sys.stdout, space_around_delimiters=False)
