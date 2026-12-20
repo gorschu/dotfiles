@@ -8,8 +8,12 @@ style: "{{ joinPath $configHome "glow/themes" }}/tokyonight_{{ .colorscheme.flav
 style: "auto"
 {{ end }}
 # mouse support (TUI-mode only)
-mouse: false
+mouse: true
 # use pager to display markdown
 pager: false
 # word-wrap at width
-width: 80
+width: 120
+# render images when the terminal supports it (kitty or sixel graphics)
+images: true
+# load images referenced by http(s) URLs, disable to avoid leaking your IP
+loadRemoteImages: true
