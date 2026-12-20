@@ -6,9 +6,13 @@ import time
 content = sys.stdin.read()
 
 places = [
-{{ range (index . "dolphin_places" | default (list)) -}}
+{{- $host := index (.hosts | default dict) .chezmoi.hostname | default dict }}
+{{- range (index . "dolphin_places" | default (list)) }}
+{{- $requires := get . "requires" }}
+{{- if or (not $requires) (get $host $requires) }}
     ("file://" + os.path.expanduser("{{ .path }}"), "{{ .title }}", "{{ .icon }}"),
-{{ end -}}
+{{- end }}
+{{- end }}
 ]
 
 if '</xbel>' not in content:

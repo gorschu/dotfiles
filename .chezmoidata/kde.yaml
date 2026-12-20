@@ -3,3 +3,7 @@ dolphin_places:
   - path: ~/Projects
     title: Projects
     icon: folder-development
+  - path: ~/data/windows/exchange
+    title: Exchange
+    icon: folder-windows
+    requires: has_windows
