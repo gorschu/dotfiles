@@ -1,0 +1,7 @@
+{{- $host := index (.hosts | default dict) .chezmoi.hostname | default dict -}}
+{{- if get $host "has_nix" -}}
+# topgrade only runs `home-manager switch`, which installs what flake.lock says.
+# A failing pre-command aborts the whole run, so fall back to the current lock.
+[pre_commands]
+"Nix Flake Update" = "nix flake update --flake ~/.config/home-manager || echo 'Keeping the current flake.lock'"
+{{- end }}
