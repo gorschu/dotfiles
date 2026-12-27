@@ -13,8 +13,10 @@
         proprietaryCodecs = true;
         enableWidevine = true;
       })
-      # Cowork only looks for QEMU in /usr/bin, and the app runs with its own /usr.
       (llmAgents.claude-desktop.override (old: {
+        # Electron does not detect the keyring on Niri, same as in VS Code's argv.json.
+        commandLineArgs = "--password-store=gnome-libsecret";
+        # Cowork only looks for QEMU in /usr/bin, and the app runs with its own /usr.
         buildFHSEnv =
           args:
           old.buildFHSEnv (args // { targetPkgs = p: args.targetPkgs p ++ [ pkgs.qemu_kvm ]; });
