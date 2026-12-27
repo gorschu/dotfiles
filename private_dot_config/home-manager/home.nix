@@ -14,6 +14,8 @@
         enableWidevine = true;
       })
       llmAgents.claude-desktop
+      # Claude's Cowork VM. The app runs in its own /usr and cannot see Fedora's.
+      pkgs.qemu_kvm
     ];
   };
 
