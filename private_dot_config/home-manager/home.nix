@@ -17,6 +17,7 @@
       (pkgs.vivaldi.override {
         proprietaryCodecs = true;
         enableWidevine = true;
+        commandLineArgs = "--password-store=gnome-libsecret";
       })
       # The default wrapper replaces /usr, which hides Fedora's git, QEMU and other
       # tools from Claude. Only NixOS needs it.
