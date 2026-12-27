@@ -9,6 +9,11 @@
     stateVersion = "26.05";
 
     packages = [
+      # Chromium and Electron do not detect the keyring on Niri, hence the
+      # password-store flags. VS Code has the same setting in argv.json.
+      (pkgs.google-chrome.override {
+        commandLineArgs = "--password-store=gnome-libsecret";
+      })
       (pkgs.vivaldi.override {
         proprietaryCodecs = true;
         enableWidevine = true;
@@ -16,7 +21,6 @@
       # The default wrapper replaces /usr, which hides Fedora's git, QEMU and other
       # tools from Claude. Only NixOS needs it.
       (llmAgents.claude-desktop.override {
-        # Electron does not detect the keyring on Niri, same as in VS Code's argv.json.
         commandLineArgs = "--password-store=gnome-libsecret";
       }).unwrapped
     ];
