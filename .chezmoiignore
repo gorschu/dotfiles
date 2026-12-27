@@ -29,6 +29,9 @@ data/general/config/vscode
 .local/bin/windows
 .config/containers/systemd/windows.container
 {{ end }}
+{{ if not (get $host "has_nix") }}
+.config/home-manager
+{{ end }}
 {{ if not (get $host "has_pim") }}
 .config/vdirsyncer
 .config/khal

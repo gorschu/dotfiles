@@ -22,6 +22,7 @@ hosts:
   apollo:
     has_mail: true
     has_pim: true
+    has_nix: true
     is_laptop: true
   hephaestus:
     has_mail: true
