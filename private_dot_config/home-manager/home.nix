@@ -13,9 +13,12 @@
         proprietaryCodecs = true;
         enableWidevine = true;
       })
-      llmAgents.claude-desktop
-      # Claude's Cowork VM. The app runs in its own /usr and cannot see Fedora's.
-      pkgs.qemu_kvm
+      # Cowork only looks for QEMU in /usr/bin, and the app runs with its own /usr.
+      (llmAgents.claude-desktop.override (old: {
+        buildFHSEnv =
+          args:
+          old.buildFHSEnv (args // { targetPkgs = p: args.targetPkgs p ++ [ pkgs.qemu_kvm ]; });
+      }))
     ];
   };
 
