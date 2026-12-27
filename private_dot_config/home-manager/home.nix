@@ -23,6 +23,14 @@
       (llmAgents.claude-desktop.override {
         commandLineArgs = "--password-store=gnome-libsecret";
       }).unwrapped
+      # The default wrapper also patches the tools ChatGPT downloads to ~/.cache,
+      # which only NixOS needs. The plain package takes no flags.
+      (pkgs.symlinkJoin {
+        name = "chatgpt";
+        paths = [ llmAgents.chatgpt.unwrapped ];
+        nativeBuildInputs = [ pkgs.makeWrapper ];
+        postBuild = "wrapProgram $out/bin/chatgpt --add-flags --password-store=gnome-libsecret";
+      })
     ];
   };
 
