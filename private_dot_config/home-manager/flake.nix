@@ -21,16 +21,9 @@
     }:
     let
       system = "x86_64-linux";
-      inherit (nixpkgs) lib;
-
       pkgs = import nixpkgs {
         inherit system;
-        config.allowUnfreePredicate =
-          pkg:
-          builtins.elem (lib.getName pkg) [
-            "vivaldi"
-            "widevine-cdm"
-          ];
+        config.allowUnfree = true;
       };
 
       # Attribute names match what `home-manager switch` looks up by default.
