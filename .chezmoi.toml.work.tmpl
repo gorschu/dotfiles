@@ -12,3 +12,6 @@ encryption = "gpg"
 [data]
     gpgkey = "0x862A1F586514E275"
     is_work_machine = true
+
+[data.homebrew]
+    prefix = {{ joinPath .homeDir "homebrew" | quote }}

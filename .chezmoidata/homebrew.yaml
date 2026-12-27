@@ -1,7 +1,7 @@
 ---
 # Homebrew installation details for templates and scripts
 homebrew:
-  prefix: "/home/linuxbrew/.linuxbrew"
+  # The prefix is set per profile in .chezmoi.toml.{personal,work}.tmpl.
   cacheDir: "homebrew"
   bundleFiles:
     - ".config/homebrew/Brewfile.ai"

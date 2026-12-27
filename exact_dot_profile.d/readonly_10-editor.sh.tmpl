@@ -1,12 +1,8 @@
-{{- $brewPrefix := .homebrew.prefix -}}
-{{- if .is_work_machine -}}
-  {{- $brewPrefix = "${HOME}/homebrew" -}}
-{{- end -}}
 if command -v nvim >/dev/null 2>&1; then
   export EDITOR="nvim"
-elif [ -x "{{ $brewPrefix }}/bin/nvim" ]; then
+elif [ -x "{{ .homebrew.prefix }}/bin/nvim" ]; then
   # Login and desktop sessions may not have Homebrew on PATH yet.
-  export EDITOR="{{ $brewPrefix }}/bin/nvim"
+  export EDITOR="{{ .homebrew.prefix }}/bin/nvim"
 else
   export EDITOR="vi"
 fi

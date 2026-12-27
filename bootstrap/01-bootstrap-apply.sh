@@ -10,7 +10,6 @@ source "$ROOT/bootstrap/00-bootstrap-lib.sh"
 print_section "Dotfiles bootstrap"
 
 # Append Homebrew to PATH without clobbering system tools
-BREW_PREFIX="/home/linuxbrew/.linuxbrew"
 if [[ -x "${BREW_PREFIX}/bin/brew" ]]; then
   export PATH="${PATH}:${BREW_PREFIX}/bin:${BREW_PREFIX}/sbin"
 else

@@ -4,7 +4,7 @@
 # )
 
 {{ if eq .chezmoi.os "darwin" }}
-path+=("${HOME}/homebrew/bin" "${HOME}/homebrew/opt/coreutils/libexec/gnubin")
+path+=("{{ .homebrew.prefix }}/bin" "{{ .homebrew.prefix }}/opt/coreutils/libexec/gnubin")
 {{ end }}
 
 # Set the list of directories that Zsh searches for programs.
