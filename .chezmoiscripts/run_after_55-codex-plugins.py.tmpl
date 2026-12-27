@@ -1,6 +1,6 @@
-{{- if eq .chezmoi.os "linux" -}}
+{{- if or (eq .chezmoi.os "linux") (and .is_work_machine (eq .chezmoi.os "darwin")) -}}
 #!/usr/bin/env python3
-"""Install missing declared plugins through the Codex CLI on apply."""
+"""Install declared Codex plugins and update them on apply."""
 
 import json
 import os
@@ -15,7 +15,7 @@ os.environ["PATH"] = {{ joinPath .homebrew.prefix "bin" | toJson }} + os.pathsep
 if not shutil.which("codex"):
     print("Skipping Codex plugins because the Codex CLI is missing.", file=sys.stderr)
     sys.exit(0)
-os.environ["CODEX_HOME"] = {{ joinPath .chezmoi.homeDir ".config/codex" | toJson }}
+os.environ["CODEX_HOME"] = {{ joinPath .chezmoi.homeDir (eq .chezmoi.os "darwin" | ternary "data/general/ai/codex" ".config/codex") | toJson }}
 
 
 def inventory(*args):
@@ -34,10 +34,12 @@ for selector, repo in plugins.items():
         subprocess.run(["codex", "plugin", "marketplace", "add", repo], check=True)
         markets.add(market)
         fresh_markets.add(market)
+    if repo and market not in fresh_markets:
+        # Upgrading a marketplace also updates its installed plugins.
+        if subprocess.run(["codex", "plugin", "marketplace", "upgrade", market]).returncode:
+            print(f"WARNING: could not update {market}; keeping what is installed.", file=sys.stderr)
+        fresh_markets.add(market)
     if not installed_plugins(market).get(selector):
-        if repo and market not in fresh_markets:
-            subprocess.run(["codex", "plugin", "marketplace", "upgrade", market], check=True)
-            fresh_markets.add(market)
         subprocess.run(["codex", "plugin", "add", selector], check=True)
         if not installed_plugins(market).get(selector):
             sys.exit(f"Codex did not report {selector} installed and enabled.")

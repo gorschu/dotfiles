@@ -1,4 +1,4 @@
-{{- if eq .chezmoi.os "linux" -}}
+{{- if or (eq .chezmoi.os "linux") (and .is_work_machine (eq .chezmoi.os "darwin")) -}}
 #!/usr/bin/env python3
 """Install or refresh declared Antigravity CLI plugins on apply."""
 
@@ -28,7 +28,10 @@ env["GIT_CONFIG_COUNT"] = str(index + 1)
 
 for name, url in plugins.items():
     # agy install replaces an existing installation and preserves its enabled state.
-    subprocess.run(["agy", "plugin", "install", url], env=env, check=True)
+    if subprocess.run(["agy", "plugin", "install", url], env=env).returncode:
+        if name not in enabled:
+            sys.exit(f"Could not install Antigravity plugin {name}.")
+        print(f"WARNING: could not update {name}; keeping what is installed.", file=sys.stderr)
     if not enabled.get(name, True):
         subprocess.run(["agy", "plugin", "enable", name], check=True)
 {{ end -}}
