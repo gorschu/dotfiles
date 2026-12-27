@@ -10,7 +10,7 @@
 
     packages = [
       # Chromium and Electron do not detect the keyring on Niri, hence the
-      # password-store flags. VS Code has the same setting in argv.json.
+      # password-store flags.
       (pkgs.google-chrome.override {
         commandLineArgs = "--password-store=gnome-libsecret";
       })
@@ -30,6 +30,9 @@
         paths = [ llmAgents.chatgpt.unwrapped ];
         nativeBuildInputs = [ pkgs.makeWrapper ];
         postBuild = "wrapProgram $out/bin/chatgpt --add-flags --password-store=gnome-libsecret";
+      })
+      (pkgs.vscode.override {
+        commandLineArgs = "--password-store=gnome-libsecret";
       })
     ];
   };
