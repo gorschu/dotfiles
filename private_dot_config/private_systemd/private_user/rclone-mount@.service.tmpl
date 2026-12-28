@@ -21,7 +21,7 @@ ExecStart={{ $rclone }} mount %i: %h/Cloud/%i \
     --vfs-read-chunk-size 32M \
     --vfs-read-chunk-size-limit 1G \
     --transfers 8 \
-    --poll-interval 15m \
+    --poll-interval 3m \
     --retries 10 \
     --low-level-retries 20 \
     --retries-sleep 5s \
