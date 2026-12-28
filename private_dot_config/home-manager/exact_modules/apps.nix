@@ -3,6 +3,7 @@
 
 {
   home.packages = [
+    pkgs.goland
     # Chromium and Electron do not detect the keyring on Niri, hence the
     # password-store flags.
     (pkgs.google-chrome.override {
