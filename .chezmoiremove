@@ -2,3 +2,4 @@
 .config/homebrew/Brewfile.mail
 # Moved to Nix.
 .config/homebrew/Brewfile.cloud
+.config/homebrew/Brewfile.git
