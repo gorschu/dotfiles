@@ -8,6 +8,7 @@ paths = [
   "{{ joinPath $topgradeD "post_commands-ansible.toml" }}",
 {{- if get (index (.hosts | default dict) .chezmoi.hostname | default dict) "has_nix" }}
   "{{ joinPath $topgradeD "pre_commands-nix.toml" }}",
+  "{{ joinPath $topgradeD "post_commands-nix.toml" }}",
 {{- end }}
 {{- if $homebrewSystemdDropin }}
   "{{ joinPath $topgradeD "post_commands-homebrew-systemd.toml" }}",

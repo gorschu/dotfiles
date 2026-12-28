@@ -1,0 +1,6 @@
+{{- $host := index (.hosts | default dict) .chezmoi.hostname | default dict -}}
+{{- if get $host "has_nix" -}}
+# Old generations keep every previous app version in the Nix store.
+[post_commands]
+"Nix Cleanup" = "nix-collect-garbage --delete-older-than 14d"
+{{- end }}
