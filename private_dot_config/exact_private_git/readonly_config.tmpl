@@ -96,9 +96,6 @@
 	trustExitCode = true
 	cmd = meld "$LOCAL" "$REMOTE"
 
-[difftool "difftastic"]
-	cmd = difft --color auto --background dark --display side-by-side "$LOCAL" "$REMOTE"
-
 [merge]
 	tool = bc3
 	conflictStyle = diff3
@@ -186,9 +183,6 @@
 # =============================================================================
 
 [alias]
-	# Quick diff with difftastic
-	dft = difftool --tool difftastic
-
 	# Interactive fixup with fzf
 	fixup = "!git log -n 50 --pretty=format:'%h %s' --no-merges | fzf | cut -c -7 | xargs -o git commit --fixup"
 
