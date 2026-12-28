@@ -44,6 +44,7 @@ bootstrap
 .local/bin/mail-sync
 .config/afew
 .config/neomutt
+.local/share/applications/net.local.neomutt.desktop
 .config/msmtp
 .config/notmuch
 .config/isyncrc

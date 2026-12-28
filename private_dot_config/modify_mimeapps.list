@@ -22,6 +22,7 @@ if xdg_desktop is not None and xdg_desktop in ["KDE", "Hyprland", "niri"]:
 config.set("Default Applications", "text/html", "firefox.desktop")
 config.set("Default Applications", "x-scheme-handler/http", "firefox.desktop")
 config.set("Default Applications", "x-scheme-handler/https", "firefox.desktop")
+config.set("Default Applications", "x-scheme-handler/mailto", "net.local.neomutt.desktop")
 config.set("Default Applications", "application/pdf", "okularApplication_pdf.desktop")
 config.set("Default Applications", "image/tiff", "okularApplication_tiff.desktop")
 
