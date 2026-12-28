@@ -1,8 +1,1 @@
-brew "forgejo-cli"
-brew "gh"
-brew "go"
-brew "lua"
-brew "luarocks"
-brew "rustup"
 brew "uv"
-brew "lazydocker"
