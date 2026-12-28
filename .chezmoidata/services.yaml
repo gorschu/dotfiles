@@ -17,6 +17,7 @@ services:
       - rclone-mount@dropbox.service
     enable_start_personal:
       - repo-health.timer
+      - cryptomator-backup.timer
     # Units wanted only by a particular graphical session. A managed drop-in
     # consumes this list; these units are never globally enabled.
     session_wants:

@@ -1,0 +1,17 @@
+{{- $rclone := lookPath "rclone" | default "/usr/bin/rclone" -}}
+[Unit]
+Description=Mirror the Cryptomator vault from Google Drive for restic
+Documentation=https://rclone.org/commands/rclone_sync/
+ConditionPathExists=%h/.config/rclone/rclone.conf
+ConditionPathIsDirectory=%h/data/general/cryptomator
+OnFailure=notify-failure@%n.service
+
+[Service]
+Type=oneshot
+# Skip quietly when offline
+ExecCondition=/usr/bin/nm-online -q -t 30
+# Stop if the vault is missing on Drive, before anything is deleted here
+ExecStartPre={{ $rclone }} lsf gdrive:Cryptomator/gorschu-main/vault.cryptomator
+ExecStart={{ $rclone }} sync gdrive:Cryptomator %h/data/general/cryptomator --checksum
+UMask=0077
+TimeoutStartSec=15min
