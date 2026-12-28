@@ -2,6 +2,7 @@
 # programs.*, services.* and xdg.configFile options of Home Manager alone.
 {
   imports = [
+    ./modules/ai.nix
     ./modules/apps.nix
   ];
 
