@@ -1,0 +1,25 @@
+{{- $host := index (.hosts | default dict) .chezmoi.hostname | default dict -}}
+{{- $nixBin := "/nix/var/nix/profiles/default/bin" -}}
+{{- /* Render nothing until Ansible has installed Nix. The content changes once it
+       is there, so the next apply runs this. */ -}}
+{{- if and (get $host "has_nix") (stat (joinPath $nixBin "nix")) -}}
+#!/usr/bin/env bash
+# Install the packages from the Home Manager flake whenever it changes.
+# topgrade updates flake.lock and the package versions.
+# flake.nix hash: {{ include "private_dot_config/home-manager/flake.nix" | sha256sum }}
+# home.nix hash: {{ include "private_dot_config/home-manager/home.nix" | sha256sum }}
+
+set -euo pipefail
+
+"$CHEZMOI_SOURCE_DIR/bootstrap/heading.sh" "Home Manager"
+
+# The shell running chezmoi may predate the Nix installation.
+export PATH="${HOME}/.nix-profile/bin:{{ $nixBin }}:${PATH}"
+
+if command -v home-manager &>/dev/null; then
+  home-manager switch
+else
+  echo "Installing Home Manager..."
+  nix run home-manager/master -- switch
+fi
+{{- end }}
