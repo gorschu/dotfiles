@@ -50,22 +50,6 @@ print_complete() {
   echo ""
 }
 
-# Keep in sync with .chezmoi.toml.personal.tmpl; chezmoi may not be installed yet.
-BREW_PREFIX="/home/linuxbrew/.linuxbrew"
-
-# Warn when Homebrew is missing. The Linuxbrew installation is owned by the
-# workstation Ansible repo, not chezmoi.
-warn_homebrew_missing() {
-  if [[ -x "$BREW_PREFIX/bin/brew" ]]; then
-    echo "  Homebrew available at $BREW_PREFIX"
-    return 0
-  fi
-
-  echo "  WARNING: Homebrew not found at $BREW_PREFIX"
-  echo "  Run the workstation Ansible Homebrew role before applying Brewfiles."
-  echo "  Chezmoi will skip Homebrew bundle steps until brew is available."
-}
-
 # Verify expected OS or exit
 require_os() {
   local expected="$1"

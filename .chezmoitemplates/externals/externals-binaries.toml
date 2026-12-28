@@ -1,5 +1,5 @@
 {{- $versions := .versions -}}
-# Pinned binaries managed outside Homebrew
+# Pinned binaries managed outside Nix
 {{ if and (eq .chezmoi.os "linux") (not .is_work_machine) }}
 [".local/bin/repo-health"]
   type = "archive-file"

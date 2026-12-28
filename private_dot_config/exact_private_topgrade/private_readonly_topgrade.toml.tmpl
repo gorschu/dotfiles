@@ -1,7 +1,5 @@
 {{- $configHome := env "XDG_CONFIG_HOME" | default (joinPath .chezmoi.homeDir ".config") }}
 {{- $topgradeD := joinPath $configHome "topgrade/topgrade.d" }}
-{{- $sourceTopgradeD := joinPath .chezmoi.sourceDir "private_dot_config/exact_private_topgrade/topgrade.d" }}
-{{- $homebrewSystemdDropin := or (stat (joinPath $sourceTopgradeD "post_commands-homebrew-systemd.toml.tmpl")) (stat (joinPath $sourceTopgradeD "post_commands-homebrew-systemd.toml")) }}
 # Include dropin configuration files from topgrade.d/
 [include]
 paths = [
@@ -9,9 +7,6 @@ paths = [
 {{- if get (index (.hosts | default dict) .chezmoi.hostname | default dict) "has_nix" }}
   "{{ joinPath $topgradeD "pre_commands-nix.toml" }}",
   "{{ joinPath $topgradeD "post_commands-nix.toml" }}",
-{{- end }}
-{{- if $homebrewSystemdDropin }}
-  "{{ joinPath $topgradeD "post_commands-homebrew-systemd.toml" }}",
 {{- end }}
 ]
 

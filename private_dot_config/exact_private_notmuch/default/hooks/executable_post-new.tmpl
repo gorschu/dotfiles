@@ -1,5 +1,5 @@
 #!/bin/bash
-{{- $notmuch := lookPath "notmuch" | default (printf "%s/bin/notmuch" .homebrew.prefix) }}
+{{- $notmuch := lookPath "notmuch" | default "/usr/bin/notmuch" }}
 set -euo pipefail
 
 NOTMUCH_BIN={{ $notmuch | quote }}

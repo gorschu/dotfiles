@@ -9,12 +9,8 @@ ROOT=$(git rev-parse --show-toplevel)
 source "$ROOT/bootstrap/00-bootstrap-lib.sh"
 print_section "Dotfiles bootstrap"
 
-# Append Homebrew to PATH without clobbering system tools
-if [[ -x "${BREW_PREFIX}/bin/brew" ]]; then
-  export PATH="${PATH}:${BREW_PREFIX}/bin:${BREW_PREFIX}/sbin"
-else
-  echo "WARNING: Homebrew not found at ${BREW_PREFIX}; brew bundle will be skipped."
-fi
+# Pass 2 looks up the tools that Home Manager installs in pass 1.
+export PATH="${PATH}:${HOME}/.nix-profile/bin"
 
 # Check if chezmoi is installed
 if ! command -v chezmoi >/dev/null; then
@@ -32,11 +28,11 @@ XDG_CONFIG_HOME=$HOME/.config chezmoi init --source="${ROOT}"
 print_section "External dependencies"
 XDG_CONFIG_HOME=$HOME/.config chezmoi apply --source="${ROOT}" "${HOME}/.externals"
 
-# Step 3: Apply everything — deploys Brewfiles and runs brew bundle via after-scripts
+# Step 3: Apply everything — Home Manager installs the Nix packages via an after-script
 print_section "Apply dotfiles (pass 1 of 2)"
 XDG_CONFIG_HOME=$HOME/.config chezmoi apply --source="${ROOT}"
 
-# Step 4: Re-apply so templates with lookPath render correctly now that brew tools are installed
+# Step 4: Re-apply so templates with lookPath render correctly now that the tools are installed
 print_section "Apply dotfiles with installed tools (pass 2 of 2)"
 XDG_CONFIG_HOME=$HOME/.config chezmoi apply --source="${ROOT}"
 

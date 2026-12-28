@@ -12,8 +12,11 @@ subprocess.run([os.path.join(os.environ["CHEZMOI_SOURCE_DIR"], "bootstrap/headin
 
 plugins = json.loads({{ .codex.plugins | toJson | toJson }})
 os.environ["PATH"] = os.pathsep.join([
-    {{ joinPath .chezmoi.homeDir ".nix-profile/bin" | toJson }},
+{{- if eq .chezmoi.os "darwin" }}
     {{ joinPath .homebrew.prefix "bin" | toJson }},
+{{- else }}
+    {{ joinPath .chezmoi.homeDir ".nix-profile/bin" | toJson }},
+{{- end }}
     os.environ["PATH"],
 ])
 if not shutil.which("codex"):

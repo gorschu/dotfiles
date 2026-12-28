@@ -1,4 +1,5 @@
-{{- $bin := eq .chezmoi.os "darwin" | ternary (joinPath .homebrew.prefix "bin") (joinPath .chezmoi.homeDir ".nix-profile/bin") -}}
+{{- $bin := joinPath .chezmoi.homeDir ".nix-profile/bin" -}}
+{{- if eq .chezmoi.os "darwin" }}{{ $bin = joinPath .homebrew.prefix "bin" }}{{ end -}}
 if command -v nvim >/dev/null 2>&1; then
   export EDITOR="nvim"
 elif [ -x "{{ $bin }}/nvim" ]; then

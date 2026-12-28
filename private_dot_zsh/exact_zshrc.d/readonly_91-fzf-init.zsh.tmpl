@@ -2,11 +2,12 @@
 if [ -f ~/.nix-profile/share/fzf/key-bindings.zsh ]; then
   source ~/.nix-profile/share/fzf/key-bindings.zsh
   source ~/.nix-profile/share/fzf/completion.zsh
-# Homebrew (HOMEBREW_PREFIX set in readonly_00-homebrew.zsh.tmpl)
+{{ if eq .chezmoi.os "darwin" }}
+# HOMEBREW_PREFIX is set in readonly_00-homebrew-setup.zsh.tmpl
 elif [ -f "$HOMEBREW_PREFIX/opt/fzf/shell/key-bindings.zsh" ]; then
   source "$HOMEBREW_PREFIX/opt/fzf/shell/key-bindings.zsh"
   source "$HOMEBREW_PREFIX/opt/fzf/shell/completion.zsh"
-{{ if eq .chezmoi.os "linux" }}
+{{ else }}
 # fallback to system packages for linux (fedora, arch, debian, etc)
 elif [ -f /usr/share/fzf/shell/key-bindings.zsh ]; then
   source /usr/share/fzf/shell/key-bindings.zsh

@@ -23,7 +23,4 @@ sudo dnf install -y just git curl jq nodejs-npm bsdtar gnupg2-scdaemon
 print_section "Installing chezmoi"
 sudo dnf install -y chezmoi
 
-print_section "Checking Homebrew"
-warn_homebrew_missing
-
 print_complete

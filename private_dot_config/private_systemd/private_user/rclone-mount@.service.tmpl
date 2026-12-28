@@ -1,4 +1,4 @@
-{{- $rclone := lookPath "rclone" | default (printf "%s/bin/rclone" .homebrew.prefix) -}}
+{{- $rclone := lookPath "rclone" | default "/usr/bin/rclone" -}}
 [Unit]
 Description=rclone FUSE mount for %i
 Documentation=https://rclone.org/commands/rclone_mount/
