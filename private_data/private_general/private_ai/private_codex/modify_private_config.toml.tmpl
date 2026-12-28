@@ -5,7 +5,7 @@
 # ///
 """Merge shared preferences without replacing Codex's local state or comments.
 
-Requires uv, installed by Brewfile.dev. The pinned TOML parser is cached by uv.
+Requires uv. The pinned TOML parser is cached by uv.
 Only keys in .chezmoitemplates/codex/config.toml are managed; removing a key there
 leaves its last value in the destination so local preferences can take over.
 """

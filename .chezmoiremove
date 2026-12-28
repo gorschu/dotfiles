@@ -9,3 +9,4 @@
 .config/homebrew/Brewfile.media
 .config/homebrew/Brewfile.network
 .config/homebrew/Brewfile.pim
+.config/homebrew/Brewfile.dev

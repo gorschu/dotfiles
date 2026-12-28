@@ -37,11 +37,6 @@ else
 fi
 {{- end }}
 
-if [[ ! -s "${COMBINED_BREWFILE}" ]]; then
-  echo "No Brewfiles found; skipping bundle."
-  exit 0
-fi
-
 echo "Running brew bundle..."
 "${BREW_BIN}" bundle --file "${COMBINED_BREWFILE}"
 echo "Running brew bundle cleanup..."

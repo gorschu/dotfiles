@@ -3,8 +3,8 @@
 set -euo pipefail
 
 NOTMUCH_BIN={{ $notmuch | quote }}
-MISE_BIN={{ joinPath .homebrew.prefix "bin/mise" | quote }}
-PATH="$(dirname "$NOTMUCH_BIN")":{{ printf "%s/bin:%s/sbin" .homebrew.prefix .homebrew.prefix | quote }}:"${PATH}"
+MISE_BIN={{ joinPath .chezmoi.homeDir ".nix-profile/bin/mise" | quote }}
+PATH="$(dirname "$NOTMUCH_BIN")":{{ joinPath .chezmoi.homeDir ".nix-profile/bin" | quote }}:"${PATH}"
 export PATH
 # afew does not discover notmuch's XDG profile configuration itself.
 export NOTMUCH_CONFIG="${NOTMUCH_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/notmuch/${NOTMUCH_PROFILE:-default}/config}"
