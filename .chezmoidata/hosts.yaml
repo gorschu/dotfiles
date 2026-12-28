@@ -28,4 +28,5 @@ hosts:
   hephaestus:
     has_mail: true
     has_pim: true
+    has_nix: true
     is_laptop: true
