@@ -8,6 +8,7 @@
       bat
       btop
       clipboard-jh
+      dix
       eza
       fastfetch
       fd

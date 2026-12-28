@@ -1,5 +1,7 @@
 # Packages only. chezmoi owns every dotfile and user service, so leave the
 # programs.*, services.* and xdg.configFile options of Home Manager alone.
+{ lib, pkgs, ... }:
+
 {
   imports = [
     ./modules/ai.nix
@@ -14,6 +16,13 @@
     username = "gorschu";
     homeDirectory = "/home/gorschu";
     stateVersion = "26.05";
+
+    # List the package changes on every switch.
+    activation.showChanges = lib.hm.dag.entryAfter [ "installPackages" ] ''
+      if [[ -v oldGenPath && "$oldGenPath" != "$newGenPath" ]]; then
+        ${pkgs.dix}/bin/dix diff "$oldGenPath" "$newGenPath" || true
+      fi
+    '';
   };
 
   # Sets XDG_DATA_DIRS for launchers and builds the GPU driver bundle. Switching
