@@ -1,8 +1,9 @@
+{{- $bin := eq .chezmoi.os "darwin" | ternary (joinPath .homebrew.prefix "bin") (joinPath .chezmoi.homeDir ".nix-profile/bin") -}}
 if command -v nvim >/dev/null 2>&1; then
   export EDITOR="nvim"
-elif [ -x "{{ .homebrew.prefix }}/bin/nvim" ]; then
-  # Login and desktop sessions may not have Homebrew on PATH yet.
-  export EDITOR="{{ .homebrew.prefix }}/bin/nvim"
+elif [ -x "{{ $bin }}/nvim" ]; then
+  # Login and desktop sessions may not have this directory on PATH yet.
+  export EDITOR="{{ $bin }}/nvim"
 else
   export EDITOR="vi"
 fi

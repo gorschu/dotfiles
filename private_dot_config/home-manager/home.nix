@@ -4,6 +4,7 @@
   imports = [
     ./modules/ai.nix
     ./modules/apps.nix
+    ./modules/cli.nix
     ./modules/cloud.nix
     ./modules/dev.nix
     ./modules/fonts.nix

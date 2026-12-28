@@ -4,8 +4,4 @@ homebrew:
   # The prefix is set per profile in .chezmoi.toml.{personal,work}.tmpl.
   cacheDir: "homebrew"
   bundleFiles:
-    - ".config/homebrew/Brewfile.cli"
     - ".config/homebrew/Brewfile.dev"
-    - ".config/homebrew/Brewfile.media"
-    - ".config/homebrew/Brewfile.network"
-    - ".config/homebrew/Brewfile.pim"
