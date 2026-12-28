@@ -1,3 +1,8 @@
+{{- if not (lookPath "uv") -}}
+#!/bin/sh
+# Home Manager installs uv later in the first apply. Keep the config until then.
+cat
+{{- else -}}
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
@@ -5,7 +10,7 @@
 # ///
 """Merge shared preferences without replacing Codex's local state or comments.
 
-Requires uv. The pinned TOML parser is cached by uv.
+The pinned TOML parser is cached by uv.
 Only keys in .chezmoitemplates/codex/config.toml are managed; removing a key there
 leaves its last value in the destination so local preferences can take over.
 """
@@ -43,3 +48,4 @@ except TOMLKitError as error:
 sys.stdout.write(updated)
 
 # vim: ft=python
+{{- end }}
