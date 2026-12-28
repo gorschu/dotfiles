@@ -35,5 +35,6 @@
     in
     {
       homeConfigurations."gorschu@apollo" = mkHome;
+      homeConfigurations."gorschu@artemis" = mkHome;
     };
 }

@@ -4,6 +4,7 @@ hosts:
   artemis:
     has_mail: true
     has_pim: true
+    has_nix: true
     is_laptop: false
     has_gaming: true
     has_windows: true
