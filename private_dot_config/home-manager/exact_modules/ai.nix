@@ -3,6 +3,11 @@
 
 {
   home.packages = [
+    llmAgents.antigravity-cli
+    llmAgents.claude-code
+    llmAgents.codex
+    llmAgents.copilot-cli
+    llmAgents.herdr
     # See apps.nix for the password-store flags.
     # The default wrapper replaces /usr, which hides Fedora's git, QEMU and other
     # tools from Claude. Only NixOS needs it.

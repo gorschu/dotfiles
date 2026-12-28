@@ -3,3 +3,4 @@
 # Moved to Nix.
 .config/homebrew/Brewfile.cloud
 .config/homebrew/Brewfile.git
+.config/homebrew/Brewfile.ai

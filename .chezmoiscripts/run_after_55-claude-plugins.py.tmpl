@@ -11,7 +11,11 @@ import sys
 subprocess.run([os.path.join(os.environ["CHEZMOI_SOURCE_DIR"], "bootstrap/heading.sh"), "Claude Code plugins"], check=True)
 
 plugins = json.loads({{ .claude.plugins | toJson | toJson }})
-os.environ["PATH"] = {{ joinPath .homebrew.prefix "bin" | toJson }} + os.pathsep + os.environ["PATH"]
+os.environ["PATH"] = os.pathsep.join([
+    {{ joinPath .chezmoi.homeDir ".nix-profile/bin" | toJson }},
+    {{ joinPath .homebrew.prefix "bin" | toJson }},
+    os.environ["PATH"],
+])
 os.environ["CLAUDE_CONFIG_DIR"] = {{ joinPath .chezmoi.homeDir (eq .chezmoi.os "darwin" | ternary "data/general/ai/claude" ".config/claude") | toJson }}
 # Public GitHub sources otherwise clone over SSH and need a key.
 os.environ["CLAUDE_CODE_PLUGIN_PREFER_HTTPS"] = "1"

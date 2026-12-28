@@ -11,7 +11,11 @@ import sys
 subprocess.run([os.path.join(os.environ["CHEZMOI_SOURCE_DIR"], "bootstrap/heading.sh"), "Antigravity plugins"], check=True)
 
 plugins = json.loads({{ .agy.plugins | toJson | toJson }})
-os.environ["PATH"] = {{ joinPath .homebrew.prefix "bin" | toJson }} + os.pathsep + os.environ["PATH"]
+os.environ["PATH"] = os.pathsep.join([
+    {{ joinPath .chezmoi.homeDir ".nix-profile/bin" | toJson }},
+    {{ joinPath .homebrew.prefix "bin" | toJson }},
+    os.environ["PATH"],
+])
 if not shutil.which("agy"):
     print("Skipping Antigravity plugins because the agy CLI is missing.", file=sys.stderr)
     sys.exit(0)

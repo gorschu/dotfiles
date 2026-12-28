@@ -11,7 +11,11 @@ import sys
 subprocess.run([os.path.join(os.environ["CHEZMOI_SOURCE_DIR"], "bootstrap/heading.sh"), "Codex plugins"], check=True)
 
 plugins = json.loads({{ .codex.plugins | toJson | toJson }})
-os.environ["PATH"] = {{ joinPath .homebrew.prefix "bin" | toJson }} + os.pathsep + os.environ["PATH"]
+os.environ["PATH"] = os.pathsep.join([
+    {{ joinPath .chezmoi.homeDir ".nix-profile/bin" | toJson }},
+    {{ joinPath .homebrew.prefix "bin" | toJson }},
+    os.environ["PATH"],
+])
 if not shutil.which("codex"):
     print("Skipping Codex plugins because the Codex CLI is missing.", file=sys.stderr)
     sys.exit(0)
