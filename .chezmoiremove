@@ -1,2 +1,4 @@
 # Renamed to Brewfile.pim.
 .config/homebrew/Brewfile.mail
+# Moved to Nix.
+.config/homebrew/Brewfile.cloud

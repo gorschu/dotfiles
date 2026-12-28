@@ -4,6 +4,8 @@
   imports = [
     ./modules/ai.nix
     ./modules/apps.nix
+    ./modules/cloud.nix
+    ./modules/dev.nix
   ];
 
   home = {
