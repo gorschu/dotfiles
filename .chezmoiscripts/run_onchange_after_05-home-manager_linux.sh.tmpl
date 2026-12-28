@@ -3,11 +3,15 @@
 {{- /* Render nothing until Ansible has installed Nix. The content changes once it
        is there, so the next apply runs this. */ -}}
 {{- if and (get $host "has_nix") (stat (joinPath $nixBin "nix")) -}}
+{{- $configs := "" -}}
+{{- $source := joinPath .chezmoi.sourceDir "private_dot_config/home-manager" -}}
+{{- range concat (glob (joinPath $source "*.nix")) (glob (joinPath $source "exact_modules/*.nix")) -}}
+{{- $configs = print $configs (include .) -}}
+{{- end -}}
 #!/usr/bin/env bash
 # Install the packages from the Home Manager flake whenever it changes.
 # topgrade updates flake.lock and the package versions.
-# flake.nix hash: {{ include "private_dot_config/home-manager/flake.nix" | sha256sum }}
-# home.nix hash: {{ include "private_dot_config/home-manager/home.nix" | sha256sum }}
+# Config hash: {{ $configs | sha256sum }}
 
 set -euo pipefail
 
