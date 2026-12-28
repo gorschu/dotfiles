@@ -28,8 +28,6 @@ d       %h/data/media/pictures/synced                       0700  {{ $.chezmoi.u
 d       %h/data/media/videos                                0700  {{ $.chezmoi.username }}  {{ $.chezmoi.group }}  -   -
 d       %h/data/projects/synced                             0700  {{ $.chezmoi.username }}  {{ $.chezmoi.group }}  -   -
 d       %h/data/synced                                      0700  {{ $.chezmoi.username }}  {{ $.chezmoi.group }}  -   -
-d       %h/data/cloud                                       0700  {{ $.chezmoi.username }}  {{ $.chezmoi.group }}  -   -
-d       %h/data/cloud/insync                                0700  {{ $.chezmoi.username }}  {{ $.chezmoi.group }}  -   -
 {{ end }}{{ end }}
 
 {{ with joinPath .chezmoi.homeDir "data/.ready" | stat }}
@@ -62,8 +60,6 @@ L+      %h/Documents                                        -     -        -    
 L+      %h/Pictures                                         -     -        -        -   %h/data/media/pictures
 L+      %h/Videos                                           -     -        -        -   %h/data/media/videos
 L+      %h/Projects                                         -     -        -        -   %h/data/projects
-L+      %h/Cloud/insync                                     -     -        -        -   %h/data/cloud/insync
-L+      %h/Insync                                           -     -        -        -   %h/Cloud/insync
 
 # Synced view - links to synced subdirs in data/
 L+      %h/synced                                           -     -        -        -   %h/data/synced
