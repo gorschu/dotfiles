@@ -11,4 +11,9 @@ paths = [
 ]
 
 [misc]
-disable = ["jetbrains_toolbox"]
+disable = [
+  "jetbrains_toolbox",
+  # Updated with Nix. Their own updaters fail or install a second copy.
+  "antigravity_cli",
+  "claude_code",
+]
