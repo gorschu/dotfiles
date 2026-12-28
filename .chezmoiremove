@@ -4,3 +4,4 @@
 .config/homebrew/Brewfile.cloud
 .config/homebrew/Brewfile.git
 .config/homebrew/Brewfile.ai
+.config/homebrew/Brewfile.fonts

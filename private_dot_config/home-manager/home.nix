@@ -6,6 +6,7 @@
     ./modules/apps.nix
     ./modules/cloud.nix
     ./modules/dev.nix
+    ./modules/fonts.nix
   ];
 
   home = {
