@@ -8,6 +8,7 @@ polkit_agent = true
 launch_apps_as_systemd_services = false
 clipboard_enabled = true
 font_family = "Adwaita Sans"
+app_icon_source = "window"
 
 [shell.panel]
 open_near_click_control_center = true
@@ -91,7 +92,7 @@ widget_spacing = 5
 font_family = "JetBrains Mono"
 capsule = false
 start = ["workspaces", "active_window"]
-center = ["date", "clock"]
+center = ["date", "clock", "media"]
 end = ["caffeine", "nightlight", "wallhaven", "screenshot", "control-center", "session", "utility-gap", "tray", "tray-gap", "notifications", "network", "bluetooth", "volume", "brightness", "battery"]
 
 [widget.utility-gap]
@@ -125,6 +126,12 @@ min_length = 80
 max_length = 420
 title_scroll = "on_hover"
 display = "icon_and_text"
+
+[widget.media]
+min_length = 120
+max_length = 320
+title_scroll = "while_playing"
+hide_when_no_media = true
 
 [dock]
 enabled = false
