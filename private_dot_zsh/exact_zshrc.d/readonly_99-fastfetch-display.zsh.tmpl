@@ -15,7 +15,7 @@
     {{- break -}}
   {{- end -}}
 {{- end -}}
-if [[ -o interactive ]]; then
+if [[ -o interactive && -z $ZSH_EXECUTION_STRING ]]; then
   if command -v fastfetch &>/dev/null; then
 {{- if $logoFile }}
     if [[ -z "$TMUX" ]]; then
