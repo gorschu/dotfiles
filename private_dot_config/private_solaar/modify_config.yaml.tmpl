@@ -1,0 +1,22 @@
+#!/usr/bin/python3
+import sys
+
+defaults = {{ include "private_dot_config/private_solaar/config.yaml.include" | quote }}
+config = sys.stdin.read() or defaults
+{{- $host := index (.hosts | default dict) .chezmoi.hostname | default dict }}
+{{- if get $host "has_gaming" }}
+
+import yaml
+
+mouse = next(d for d in yaml.safe_load(defaults)[1:] if d["_NAME"] == "MX Master 3S")
+devices = yaml.safe_load(config)
+for device in devices[1:]:
+    if device.get("_unitId") == mouse["_unitId"]:
+        # Divert the thumb button to Solaar. Leave the other buttons alone.
+        keys = device.setdefault("divert-keys", {})
+        if keys.get(195) != 1:
+            keys[195] = 1
+            config = yaml.safe_dump(devices, default_flow_style=None, width=150)
+        break
+{{- end }}
+sys.stdout.write(config)

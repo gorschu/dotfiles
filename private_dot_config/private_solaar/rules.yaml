@@ -1,0 +1,8 @@
+---
+- Device: MX Master 3S
+- Rule:
+    - Key: [Mouse Gesture Button, pressed]
+    - KeyPress: [KP_Multiply, depress]
+- Rule:
+    - Key: [Mouse Gesture Button, released]
+    - KeyPress: [KP_Multiply, release]

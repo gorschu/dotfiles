@@ -28,6 +28,9 @@ bootstrap
 .local/bin/windows
 .config/containers/systemd/windows.container
 {{ end }}
+{{ if not (get $host "has_gaming") }}
+.config/solaar/rules.yaml
+{{ end }}
 {{ if not (get $host "has_nix") }}
 .config/home-manager
 .config/nixpkgs
