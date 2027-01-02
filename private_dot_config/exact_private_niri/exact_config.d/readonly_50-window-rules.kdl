@@ -71,3 +71,9 @@ window-rule {
     match app-id="^steam_app_default$" title="^World of Warcraft$"
     open-fullscreen true
 }
+
+// Keep FFXIV responsive on inactive workspaces.
+window-rule {
+    match app-id=r#"^ffxiv_dx11\.exe$"#
+    offscreen-fps 30
+}

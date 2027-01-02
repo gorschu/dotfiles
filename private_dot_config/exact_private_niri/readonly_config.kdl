@@ -1,5 +1,3 @@
-// Niri 26.04 work-session configuration.
-
 // Let Niri provide the only window outline. This also suppresses fallback
 // client-side title bars in apps such as Spotify.
 prefer-no-csd

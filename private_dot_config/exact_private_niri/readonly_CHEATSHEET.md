@@ -10,7 +10,7 @@ Meta = Super = Windows/logo key. Direction keys: H left, J down, K up, L right.
 | Meta+Enter | Kitty terminal |
 | Meta+E | Dolphin file manager |
 | Meta+V | Noctalia clipboard history |
-| Meta+W | Overview |
+| Meta+W | Overview. Start typing to search in the Noctalia launcher. |
 | Meta+Q or Alt+F4 | Close focused window |
 | Alt+Tab or Meta+Tab | Next recent window on this monitor |
 | Alt+Shift+Tab or Meta+Shift+Tab | Previous recent window on this monitor |
